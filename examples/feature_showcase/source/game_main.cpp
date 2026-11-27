@@ -403,20 +403,8 @@ void GameMain::drawMenu()
 {
     auto presentationParameters = graphicsDevice_->getPresentationParameters();
 
-    std::optional<Vector4> clearColor;
-    if (!subGame_) {
-        clearColor = Color{60, 60, 60, 255}.toVector4();
-    }
-
     // NOTE: The viewport always covers the full back buffer in physical pixels.
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    pass.renderTargets[0] = {nullptr, clearColor};
-    pass.depthStencilBuffer = nullptr;
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     // NOTE: The menu is laid out and hit-tested in logical pixels (see
     // updateMenuLayout / update), so the projection uses the logical client
@@ -491,7 +479,19 @@ void GameMain::drawMenu()
     };
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            // NOTE: Draw the menu over the sub game's output when one is running.
+            .loadOp = subGame_ ? gpu::AttachmentLoadOp::Load : gpu::AttachmentLoadOp::Clear,
+            .clearValue = Color{60, 60, 60, 255}.toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
     primitiveBatch_->reset();
     primitiveBatch_->setTransform(viewProjection);
     spriteBatch_->reset();

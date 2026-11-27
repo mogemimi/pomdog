@@ -138,16 +138,20 @@ void ParticleClipLoaderTest::draw()
     auto presentationParameters = graphicsDevice_->getPresentationParameters();
 
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    pass.renderTargets[0] = {nullptr, Color::createCornflowerBlue().toVector4()};
-    pass.depthStencilBuffer = nullptr;
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            .loadOp = gpu::AttachmentLoadOp::Clear,
+            .clearValue = Color::createCornflowerBlue().toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
 
     // NOTE: The emitter follows the mouse (logical pixels), so the projection
     // and grid lines use the logical client size. The viewport stays physical.

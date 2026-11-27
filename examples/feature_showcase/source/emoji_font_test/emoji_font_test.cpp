@@ -161,16 +161,20 @@ void EmojiFontTest::draw()
     const auto projectionMatrix = Matrix4x4::createOrthographicLH(clientWidth, clientHeight, 0.0f, 100.0f);
 
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    pass.renderTargets[0] = {nullptr, Color{36, 38, 46, 255}.toVector4()};
-    pass.depthStencilBuffer = nullptr;
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            .loadOp = gpu::AttachmentLoadOp::Clear,
+            .clearValue = Color{36, 38, 46, 255}.toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
 
     const auto left = -clientWidth * 0.5f + margin;
     const auto rowsTop = clientHeight * 0.5f - headerHeight;

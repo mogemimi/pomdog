@@ -832,16 +832,20 @@ void DevGUITest::draw()
     const auto backgroundColor = getBackgroundColor();
 
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    pass.renderTargets[0] = {nullptr, backgroundColor.toVector4()};
-    pass.depthStencilBuffer = nullptr;
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            .loadOp = gpu::AttachmentLoadOp::Clear,
+            .clearValue = backgroundColor.toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
     renderer_->draw(commandList_, context_->getDrawList(), window->getPixelRatio() * uiScale_, antialiasing_ ? 1.0f : 0.0f);
     commandList_->endRenderPass();
     commandList_->close();

@@ -214,22 +214,22 @@ void ImageEffectsTest::draw()
     const bool usesPostProcess = !postProcessCompositor_.canSkipPostProcess();
 
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    if (usesPostProcess) {
-        pass.renderTargets[0] = {renderTarget_, Color::createCornflowerBlue().toVector4()};
-        pass.depthStencilBuffer = depthStencilBuffer_;
-    }
-    else {
-        pass.renderTargets[0] = {nullptr, Color::createCornflowerBlue().toVector4()};
-        pass.depthStencilBuffer = nullptr;
-    }
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            .texture = usesPostProcess ? renderTarget_ : nullptr,
+            .loadOp = gpu::AttachmentLoadOp::Clear,
+            .clearValue = Color::createCornflowerBlue().toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .texture = usesPostProcess ? depthStencilBuffer_ : nullptr,
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
 
     auto projectionMatrix = Matrix4x4::createOrthographicLH(
         static_cast<f32>(clientBounds.width),
@@ -298,13 +298,11 @@ void ImageEffectsTest::draw()
     }
 
     // NOTE: Draw the panel over the scene, outside the effects.
-    {
-        gpu::RenderPass overlayPass;
-        overlayPass.renderTargets[0] = {nullptr, std::nullopt};
-        overlayPass.viewport = viewport;
-        overlayPass.scissorRect = viewport.getBounds();
-        commandList_->beginRenderPass(std::move(overlayPass));
-    }
+    commandList_->beginRenderPass({
+        .depthStencilAttachment = gpu::DepthStencilAttachment{},
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
     overlay_.draw(commandList_);
     commandList_->endRenderPass();
     commandList_->close();

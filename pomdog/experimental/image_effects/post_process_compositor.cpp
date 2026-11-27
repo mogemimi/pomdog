@@ -232,21 +232,20 @@ void PostProcessCompositor::draw(
 
         bool isLast = (index + 1) >= imageEffects_.size();
         if (isLast) {
-            gpu::RenderPass renderPass;
-            renderPass.renderTargets[0] = {nullptr, std::nullopt};
-            renderPass.depthStencilBuffer = nullptr;
-            renderPass.viewport = gpu::Viewport{viewport_};
-            renderPass.scissorRect = viewport_;
-            commandList.beginRenderPass(std::move(renderPass));
+            commandList.beginRenderPass({
+                .depthStencilAttachment = gpu::DepthStencilAttachment{},
+                .viewport = gpu::Viewport{viewport_},
+                .scissorRect = viewport_,
+            });
         }
         else {
             POMDOG_ASSERT(currentSource != writeTarget);
-            gpu::RenderPass renderPass;
-            renderPass.renderTargets[0] = {writeTarget, std::nullopt};
-            renderPass.depthStencilBuffer = depthStencilBuffer_;
-            renderPass.viewport = gpu::Viewport{viewport_};
-            renderPass.scissorRect = viewport_;
-            commandList.beginRenderPass(std::move(renderPass));
+            commandList.beginRenderPass({
+                .colorAttachments = {gpu::ColorAttachment{.texture = writeTarget}},
+                .depthStencilAttachment = gpu::DepthStencilAttachment{.texture = depthStencilBuffer_},
+                .viewport = gpu::Viewport{viewport_},
+                .scissorRect = viewport_,
+            });
         }
 
         effect->apply(commandList, currentSource, constantBuffer_);

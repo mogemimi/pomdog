@@ -1,12 +1,25 @@
 #include "multi_render_target_test.h"
+#include "pomdog/console/console.h"
 #include "pomdog/graphics/basic_effect.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
 namespace feature_showcase {
+namespace {
+
+constexpr std::array RenderTargetFormats = {
+    gpu::PixelFormat::R8G8B8A8_UNorm,    // NOTE: Albedo
+    gpu::PixelFormat::R10G10B10A2_UNorm, // NOTE: Normal
+    gpu::PixelFormat::R32_Float,         // NOTE: Depth
+    gpu::PixelFormat::R8G8B8A8_UNorm,    // NOTE: Lighting
+};
+
+} // namespace
 
 MultiRenderTargetTest::MultiRenderTargetTest(const std::shared_ptr<GameHost>& gameHostIn, const std::shared_ptr<vfs::FileSystemContext>& fs)
     : gameHost_(gameHostIn)
@@ -44,7 +57,7 @@ MultiRenderTargetTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
             std::nullopt,
             gpu::SamplerDesc::createPointWrap(),
             std::nullopt,
-            std::nullopt,
+            gpu::PixelFormat::Invalid,
             SpriteBatchPixelShaderMode::Sprite);
         err != nullptr) {
         return errors::wrap(std::move(err), "failed to create SpritePipeline");
@@ -219,12 +232,7 @@ MultiRenderTargetTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
         auto presentationParameters = graphicsDevice_->getPresentationParameters();
 
         gpu::PipelineDesc pipelineDesc = {};
-        pipelineDesc.renderTargetViewFormats = {
-            gpu::PixelFormat::R8G8B8A8_UNorm,    // NOTE: Albedo
-            gpu::PixelFormat::R10G10B10A2_UNorm, // NOTE: Normal
-            gpu::PixelFormat::R32_Float,         // NOTE: Depth
-            gpu::PixelFormat::R8G8B8A8_UNorm,    // NOTE: Lighting
-        };
+        pipelineDesc.renderTargetViewFormats.assign(RenderTargetFormats.begin(), RenderTargetFormats.end());
         pipelineDesc.depthStencilViewFormat = presentationParameters.depthStencilFormat;
         pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::TriangleList;
         pipelineDesc.depthStencilState = gpu::DepthStencilDesc::createDefault();
@@ -244,107 +252,52 @@ MultiRenderTargetTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
         }
     }
 
-    auto presentationParameters = graphicsDevice_->getPresentationParameters();
-
-    // NOTE: Create render target
-    if (auto [renderTargetAlbedo, err] = graphicsDevice_->createRenderTarget2D(
-            presentationParameters.backBufferWidth,
-            presentationParameters.backBufferHeight,
-            false,
-            gpu::PixelFormat::R8G8B8A8_UNorm);
+    const auto presentationParameters = graphicsDevice_->getPresentationParameters();
+    if (auto err = rebuildRenderTargets(presentationParameters.backBufferWidth, presentationParameters.backBufferHeight);
         err != nullptr) {
-        return errors::wrap(std::move(err), "failed to create render target");
-    }
-    else {
-        renderTargetAlbedo_ = std::move(renderTargetAlbedo);
-    }
-
-    // NOTE: Create render target
-    if (auto [renderTargetNormal, err] = graphicsDevice_->createRenderTarget2D(
-            presentationParameters.backBufferWidth,
-            presentationParameters.backBufferHeight,
-            false,
-            gpu::PixelFormat::R10G10B10A2_UNorm);
-        err != nullptr) {
-        return errors::wrap(std::move(err), "failed to create render target");
-    }
-    else {
-        renderTargetNormal_ = std::move(renderTargetNormal);
-    }
-
-    // NOTE: Create render target
-    if (auto [renderTargetDepth, err] = graphicsDevice_->createRenderTarget2D(
-            presentationParameters.backBufferWidth,
-            presentationParameters.backBufferHeight,
-            false,
-            gpu::PixelFormat::R32_Float);
-        err != nullptr) {
-        return errors::wrap(std::move(err), "failed to create render target");
-    }
-    else {
-        renderTargetDepth_ = std::move(renderTargetDepth);
-    }
-
-    // NOTE: Create render target
-    if (auto [renderTargetLighting, err] = graphicsDevice_->createRenderTarget2D(
-            presentationParameters.backBufferWidth,
-            presentationParameters.backBufferHeight,
-            false,
-            gpu::PixelFormat::R8G8B8A8_UNorm);
-        err != nullptr) {
-        return errors::wrap(std::move(err), "failed to create render target");
-    }
-    else {
-        renderTargetLighting_ = std::move(renderTargetLighting);
-    }
-
-    // NOTE: Create depth stencil buffer
-    if (auto [depthStencilBuffer, err] = graphicsDevice_->createDepthStencilBuffer(
-            presentationParameters.backBufferWidth,
-            presentationParameters.backBufferHeight,
-            presentationParameters.depthStencilFormat);
-        err != nullptr) {
-        return errors::wrap(std::move(err), "failed to create depth stencil buffer");
-    }
-    else {
-        depthStencilBuffer_ = std::move(depthStencilBuffer);
+        return err;
     }
 
     auto window = gameHost_->getWindow();
-
-    connect_(window->displayMetricsChanged, [this](const DisplayMetrics& m) {
-        // NOTE: Offscreen render targets that match the back buffer use
-        // physical pixels.
-        renderTargetAlbedo_ = std::get<0>(graphicsDevice_->createRenderTarget2D(
-            m.backBufferWidth,
-            m.backBufferHeight,
-            false,
-            renderTargetAlbedo_->getFormat()));
-
-        renderTargetNormal_ = std::get<0>(graphicsDevice_->createRenderTarget2D(
-            m.backBufferWidth,
-            m.backBufferHeight,
-            false,
-            renderTargetNormal_->getFormat()));
-
-        renderTargetDepth_ = std::get<0>(graphicsDevice_->createRenderTarget2D(
-            m.backBufferWidth,
-            m.backBufferHeight,
-            false,
-            renderTargetDepth_->getFormat()));
-
-        renderTargetLighting_ = std::get<0>(graphicsDevice_->createRenderTarget2D(
-            m.backBufferWidth,
-            m.backBufferHeight,
-            false,
-            renderTargetLighting_->getFormat()));
-
-        depthStencilBuffer_ = std::get<0>(graphicsDevice_->createDepthStencilBuffer(
-            m.backBufferWidth,
-            m.backBufferHeight,
-            depthStencilBuffer_->getFormat()));
+    connect_(window->displayMetricsChanged, [this](const DisplayMetrics& metrics) {
+        if (auto err = rebuildRenderTargets(metrics.backBufferWidth, metrics.backBufferHeight); err != nullptr) {
+            console::eprintln("failed to resize MRT attachments: {}", err->toString());
+        }
     });
 
+    return nullptr;
+}
+
+std::unique_ptr<Error>
+MultiRenderTargetTest::rebuildRenderTargets(i32 backBufferWidth, i32 backBufferHeight)
+{
+    const auto width = std::max(backBufferWidth / 2, i32{1});
+    const auto height = std::max(backBufferHeight / 2, i32{1});
+    if (renderTargetAlbedo_ && (renderTargetAlbedo_->getWidth() == width) &&
+        (renderTargetAlbedo_->getHeight() == height)) {
+        return nullptr;
+    }
+
+    std::array<std::shared_ptr<gpu::RenderTarget2D>, RenderTargetFormats.size()> targets;
+    for (std::size_t index = 0; index < RenderTargetFormats.size(); ++index) {
+        auto [target, err] = graphicsDevice_->createRenderTarget2D(width, height, false, RenderTargetFormats[index]);
+        if (err != nullptr) {
+            return errors::wrap(std::move(err), "failed to create MRT color attachment");
+        }
+        targets[index] = std::move(target);
+    }
+
+    const auto presentationParameters = graphicsDevice_->getPresentationParameters();
+    auto [depthStencil, err] = graphicsDevice_->createDepthStencilBuffer(width, height, presentationParameters.depthStencilFormat);
+    if (err != nullptr) {
+        return errors::wrap(std::move(err), "failed to create MRT depth and stencil attachment");
+    }
+
+    renderTargetAlbedo_ = std::move(targets[0]);
+    renderTargetNormal_ = std::move(targets[1]);
+    renderTargetDepth_ = std::move(targets[2]);
+    renderTargetLighting_ = std::move(targets[3]);
+    depthStencilBuffer_ = std::move(depthStencil);
     return nullptr;
 }
 
@@ -410,19 +363,56 @@ void MultiRenderTargetTest::draw()
     commandList_->reset();
 
     {
-        gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-        gpu::RenderPass pass;
-        pass.renderTargets[0] = {renderTargetAlbedo_, Color::createCornflowerBlue().toVector4()};
-        pass.renderTargets[1] = {renderTargetNormal_, Vector4{0.0f, 0.0f, 1.0f, 1.0f}};
-        pass.renderTargets[2] = {renderTargetDepth_, Vector4{0.0f, 0.0f, 0.0f, 1.0f}};
-        pass.renderTargets[3] = {renderTargetLighting_, Color::createCornflowerBlue().toVector4()};
-        pass.depthStencilBuffer = depthStencilBuffer_;
-        pass.clearDepth = 1.0f;
-        pass.clearStencil = u8(0);
-        pass.viewport = viewport;
-        pass.scissorRect = viewport.getBounds();
+        // NOTE: Clear the full color attachments with a one-pixel draw area and no depth attachment.
+        const gpu::Viewport clearViewport = {0, 0, 1, 1};
+        commandList_->beginRenderPass({
+            .colorAttachments = {
+                gpu::ColorAttachment{
+                    .texture = renderTargetAlbedo_,
+                    .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .clearValue = Color::createCornflowerBlue().toVector4(),
+                },
+                gpu::ColorAttachment{
+                    .texture = renderTargetNormal_,
+                    .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .clearValue = Vector4{0.0f, 0.0f, 1.0f, 1.0f},
+                },
+                gpu::ColorAttachment{
+                    .texture = renderTargetDepth_,
+                    .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .clearValue = Vector4{0.0f, 0.0f, 0.0f, 1.0f},
+                },
+                gpu::ColorAttachment{
+                    .texture = renderTargetLighting_,
+                    .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .clearValue = Color::createCornflowerBlue().toVector4(),
+                },
+            },
+            .viewport = clearViewport,
+            .scissorRect = clearViewport.getBounds(),
+        });
+        commandList_->endRenderPass();
 
-        commandList_->beginRenderPass(std::move(pass));
+        // NOTE: Load the background colors and keep them for the four display quads.
+        // The depth is needed only while drawing this pass.
+        gpu::Viewport viewport = {0, 0, renderTargetAlbedo_->getWidth(), renderTargetAlbedo_->getHeight()};
+        commandList_->beginRenderPass({
+            .colorAttachments = {
+                gpu::ColorAttachment{.texture = renderTargetAlbedo_},
+                gpu::ColorAttachment{.texture = renderTargetNormal_},
+                gpu::ColorAttachment{.texture = renderTargetDepth_},
+                gpu::ColorAttachment{.texture = renderTargetLighting_},
+            },
+            .depthStencilAttachment = gpu::DepthStencilAttachment{
+                .texture = depthStencilBuffer_,
+                .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+                .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+                .stencilLoadOp = gpu::AttachmentLoadOp::Discard,
+                .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+            },
+            .viewport = viewport,
+            .scissorRect = viewport.getBounds(),
+        });
         commandList_->setConstantBuffer(0, modelConstantBuffer_);
         commandList_->setConstantBuffer(1, worldConstantBuffer_);
         commandList_->setSamplerState(0, sampler_);
@@ -436,30 +426,30 @@ void MultiRenderTargetTest::draw()
     }
     {
         gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-        gpu::RenderPass pass;
-        pass.renderTargets[0] = {nullptr, Color::createCornflowerBlue().toVector4()};
-        pass.depthStencilBuffer = nullptr;
-        pass.clearDepth = 1.0f;
-        pass.clearStencil = u8(0);
-        pass.viewport = viewport;
-        pass.scissorRect = viewport.getBounds();
 
         const auto w = static_cast<f32>(presentationParameters.backBufferWidth);
         const auto h = static_cast<f32>(presentationParameters.backBufferHeight);
         const auto projectionMatrix = Matrix4x4::createOrthographicLH(w, h, 0.0f, 100.0f);
 
-        commandList_->beginRenderPass(std::move(pass));
+        commandList_->beginRenderPass({
+            .colorAttachments = {gpu::ColorAttachment{
+                .loadOp = gpu::AttachmentLoadOp::Clear,
+                .clearValue = Color::createCornflowerBlue().toVector4(),
+            }},
+            .viewport = viewport,
+            .scissorRect = viewport.getBounds(),
+        });
 
         spriteBatch_->reset();
         spriteBatch_->setTransform(projectionMatrix);
 
         auto draw = [&](std::shared_ptr<gpu::RenderTarget2D> rt, Vector2 pos) {
             auto originPivot = Vector2::createZero();
-            auto scale = Vector2{0.5f, 0.5f};
+            auto scale = Vector2{(w * 0.5f) / rt->getWidth(), (h * 0.5f) / rt->getHeight()};
             if (graphicsDevice_->isRenderTargetTextureFlipped()) {
                 // NOTE: Flip horizontally for OpenGL coordinate system.
                 originPivot.y = 1.0f;
-                scale.y = -0.5f;
+                scale.y = -scale.y;
             }
             spriteBatch_->draw(
                 rt,

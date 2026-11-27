@@ -416,13 +416,6 @@ void GameMain::draw()
     auto presentationParameters = graphicsDevice_->getPresentationParameters();
 
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    pass.renderTargets[0] = {renderTarget_, backgroundColor.toVector4()};
-    pass.depthStencilBuffer = depthStencilBuffer_;
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     const auto projectionMatrix = Matrix4x4::createPerspectiveFieldOfViewLH(
         math::toRadian(45.0f),
@@ -436,7 +429,20 @@ void GameMain::draw()
     const auto viewProjection = viewMatrix * projectionMatrix;
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            .texture = renderTarget_,
+            .loadOp = gpu::AttachmentLoadOp::Clear,
+            .clearValue = backgroundColor.toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .texture = depthStencilBuffer_,
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
 
     // NOTE: Draw primitives
     primitiveBatch_->reset();

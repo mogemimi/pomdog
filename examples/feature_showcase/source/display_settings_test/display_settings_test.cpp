@@ -320,16 +320,20 @@ void DisplaySettingsTest::draw()
     const auto clientBounds = gameHost_->getWindow()->getClientBounds();
 
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    pass.renderTargets[0] = {nullptr, Color::createCornflowerBlue().toVector4()};
-    pass.depthStencilBuffer = nullptr;
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            .loadOp = gpu::AttachmentLoadOp::Clear,
+            .clearValue = Color::createCornflowerBlue().toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
 
     const auto projectionMatrix = Matrix4x4::createOrthographicLH(
         static_cast<f32>(clientBounds.width),
@@ -350,13 +354,11 @@ void DisplaySettingsTest::draw()
     commandList_->endRenderPass();
 
     // NOTE: Draw the panel over the scene.
-    {
-        gpu::RenderPass overlayPass;
-        overlayPass.renderTargets[0] = {nullptr, std::nullopt};
-        overlayPass.viewport = viewport;
-        overlayPass.scissorRect = viewport.getBounds();
-        commandList_->beginRenderPass(std::move(overlayPass));
-    }
+    commandList_->beginRenderPass({
+        .depthStencilAttachment = gpu::DepthStencilAttachment{},
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
 
     overlay_.draw(commandList_);
 

@@ -265,16 +265,20 @@ void HardwareInstancingTest::draw()
     instanceBuffer_->setData(sprites_.data(), static_cast<u32>(sprites_.size()));
 
     gpu::Viewport viewport = {0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-    gpu::RenderPass pass;
-    pass.renderTargets[0] = {nullptr, Color::createCornflowerBlue().toVector4()};
-    pass.depthStencilBuffer = nullptr;
-    pass.clearDepth = 1.0f;
-    pass.clearStencil = u8(0);
-    pass.viewport = viewport;
-    pass.scissorRect = viewport.getBounds();
 
     commandList_->reset();
-    commandList_->beginRenderPass(std::move(pass));
+    commandList_->beginRenderPass({
+        .colorAttachments = {gpu::ColorAttachment{
+            .loadOp = gpu::AttachmentLoadOp::Clear,
+            .clearValue = Color::createCornflowerBlue().toVector4(),
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+        },
+        .viewport = viewport,
+        .scissorRect = viewport.getBounds(),
+    });
     commandList_->setPipelineState(pipelineState_);
     commandList_->setConstantBuffer(0, constantBuffer_);
     commandList_->setSamplerState(0, sampler_);

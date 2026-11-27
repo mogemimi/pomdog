@@ -20,6 +20,9 @@ public:
     void draw() override;
 
 private:
+    [[nodiscard]] std::unique_ptr<Error>
+    rebuildRenderTargets(i32 backBufferWidth, i32 backBufferHeight);
+
     std::shared_ptr<GameHost> gameHost_;
     std::shared_ptr<vfs::FileSystemContext> fs_;
     std::shared_ptr<gpu::GraphicsDevice> graphicsDevice_;
