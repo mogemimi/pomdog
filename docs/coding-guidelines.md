@@ -205,7 +205,7 @@ diagnostics across the project.
 Common warnings:
 
 - `-Wunsafe-buffer-usage` fires on pointer arithmetic and indexing raw pointers. Use `std::span`.
-- `-Wmissing-designated-field-initializers` fires when a designated initializer omits a field, even when that field has a default. Either list every field or default-construct and assign.
+- `-Wmissing-designated-field-initializers` fires when a designated initializer omits a field without a default member initializer, even when the field's type has a default constructor. Give every field that callers may omit a default member initializer, such as `= nullptr` or `= std::nullopt`. GCC reports the same omissions with `-Wmissing-field-initializers`.
 - `-Wunused-but-set-variable` fires on a variable that is assigned and never read. Declare it when you start using it.
 
 ## Strings and text
