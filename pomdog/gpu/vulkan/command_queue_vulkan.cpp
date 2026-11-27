@@ -26,6 +26,8 @@ CommandQueueVulkan::CommandQueueVulkan(
     auto result = vkCreateFence(device_, &fenceInfo, nullptr, &submitFence_);
     if (result != VK_SUCCESS) {
         submitFence_ = nullptr;
+        fatalError_ = errors::make(pomdog::format(
+            "vkCreateFence() failed with error code: {}", static_cast<i32>(result)));
     }
 }
 
@@ -66,6 +68,14 @@ void CommandQueueVulkan::executeCommandLists()
         return;
     }
 
+    for (const auto& commandList : commandLists_) {
+        if (const auto* error = commandList->getFatalError(); error != nullptr) {
+            fatalError_ = error->clone();
+            commandLists_.clear();
+            return;
+        }
+    }
+
     // NOTE: Drop the frame while the swap chain is out of date or unusable.
     // Command lists skip render passes and draws after image acquisition fails.
     // The host recreates an out-of-date swap chain at the end of the frame.
@@ -77,12 +87,14 @@ void CommandQueueVulkan::executeCommandLists()
     // NOTE: Collect VkCommandBuffers from all command lists
     std::vector<VkCommandBuffer> commandBuffers;
     commandBuffers.reserve(commandLists_.size());
+    bool usesBackBuffer = false;
 
     for (auto& cmdList : commandLists_) {
         POMDOG_ASSERT(cmdList != nullptr);
         auto cb = cmdList->getCommandBuffer();
         if (cb != nullptr) {
             commandBuffers.push_back(cb);
+            usesBackBuffer |= cmdList->usesBackBuffer();
         }
     }
 
@@ -92,13 +104,14 @@ void CommandQueueVulkan::executeCommandLists()
         submitInfo.commandBufferCount = static_cast<u32>(commandBuffers.size());
         submitInfo.pCommandBuffers = commandBuffers.data();
 
-        // NOTE: Add swap chain synchronization semaphores
         VkSemaphore waitSemaphore;
-        VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
         VkSemaphore signalSemaphore;
 
-        if (swapChain_ != nullptr && swapChain_->isImageAcquired()) {
-            waitSemaphore = swapChain_->getImageAvailableSemaphore();
+        if (usesBackBuffer) {
+            POMDOG_ASSERT(swapChain_ != nullptr);
+            // NOTE: Subsequent submissions wait on and signal this image's render-finished semaphore again.
+            waitSemaphore = swapChain_->getRenderWaitSemaphore();
             signalSemaphore = swapChain_->getRenderFinishedSemaphore();
 
             submitInfo.waitSemaphoreCount = 1;
@@ -108,9 +121,12 @@ void CommandQueueVulkan::executeCommandLists()
             submitInfo.pSignalSemaphores = &signalSemaphore;
         }
 
-        // NOTE: Reset fence before submit
-        if (submitFence_ != nullptr) {
-            vkResetFences(device_, 1, &submitFence_);
+        POMDOG_ASSERT(submitFence_ != nullptr);
+        if (const auto result = vkResetFences(device_, 1, &submitFence_); result != VK_SUCCESS) {
+            fatalError_ = errors::make(pomdog::format(
+                "vkResetFences() failed with error code: {}", static_cast<i32>(result)));
+            commandLists_.clear();
+            return;
         }
 
         if (auto result = vkQueueSubmit(graphicsQueue_, 1, &submitInfo, submitFence_); result != VK_SUCCESS) {
@@ -120,14 +136,14 @@ void CommandQueueVulkan::executeCommandLists()
             return;
         }
 
-        // NOTE: Wait for completion
-        if (submitFence_ != nullptr) {
-            if (auto result = vkWaitForFences(device_, 1, &submitFence_, VK_TRUE, UINT64_MAX); result != VK_SUCCESS) {
-                fatalError_ = errors::make(pomdog::format(
-                    "vkWaitForFences() failed with error code: {}", static_cast<i32>(result)));
-                commandLists_.clear();
-                return;
-            }
+        if (const auto result = vkWaitForFences(device_, 1, &submitFence_, VK_TRUE, UINT64_MAX); result != VK_SUCCESS) {
+            fatalError_ = errors::make(pomdog::format(
+                "vkWaitForFences() failed with error code: {}", static_cast<i32>(result)));
+            commandLists_.clear();
+            return;
+        }
+        if (usesBackBuffer) {
+            swapChain_->markRenderingSubmitted();
         }
     }
 
@@ -139,7 +155,7 @@ void CommandQueueVulkan::present()
     if (fatalError_ != nullptr) {
         return;
     }
-    if (swapChain_ == nullptr || !swapChain_->isImageAcquired()) {
+    if (swapChain_ == nullptr || !swapChain_->isRenderingSubmitted() || swapChain_->isOutOfDate()) {
         return;
     }
 

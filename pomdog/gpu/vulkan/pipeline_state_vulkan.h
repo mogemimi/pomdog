@@ -5,6 +5,7 @@
 #include "pomdog/basic/types.h"
 #include "pomdog/gpu/pipeline_state.h"
 #include "pomdog/gpu/vulkan/prerequisites_vulkan.h"
+#include "pomdog/gpu/vulkan/render_pass_vulkan.h"
 #include "pomdog/utility/errors.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
@@ -30,6 +31,7 @@ private:
     VkPipelineLayout pipelineLayout_ = nullptr;
     VkRenderPass renderPass_ = nullptr;
     std::array<VkDescriptorSetLayout, kDescriptorSetCount> descriptorSetLayouts_ = {};
+    RenderPassDescVulkan renderPassDesc_ = {};
 
 public:
     [[nodiscard]] std::unique_ptr<Error>
@@ -47,6 +49,10 @@ public:
     /// Gets the Vulkan render pass object.
     [[nodiscard]] VkRenderPass
     getRenderPass() const noexcept;
+
+    /// Gets the attachment description of the render pass that the pipeline was created for.
+    [[nodiscard]] const RenderPassDescVulkan&
+    getRenderPassDesc() const noexcept;
 
     /// Gets the Vulkan pipeline layout.
     [[nodiscard]] VkPipelineLayout

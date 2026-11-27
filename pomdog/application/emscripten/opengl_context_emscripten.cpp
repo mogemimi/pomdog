@@ -87,6 +87,13 @@ public:
     {
         emscripten_webgl_commit_frame();
     }
+
+    [[nodiscard]] bool
+    usesOffscreenBackBuffer() const noexcept override
+    {
+        // NOTE: The host configures renderViaOffscreenBackBuffer with OFFSCREEN_FRAMEBUFFER.
+        return true;
+    }
 };
 
 } // namespace

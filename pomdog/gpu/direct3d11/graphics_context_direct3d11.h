@@ -4,6 +4,7 @@
 
 #include "pomdog/basic/conditional_compilation.h"
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/backends/attachment_formats.h"
 #include "pomdog/gpu/backends/graphics_context.h"
 #include "pomdog/gpu/direct3d11/prerequisites_direct3d11.h"
 #include "pomdog/gpu/pixel_format.h"
@@ -100,7 +101,7 @@ public:
         u32 startIndexLocation,
         u32 startInstanceLocation) override;
 
-    /// Begins a render pass with the specified targets and clear values.
+    /// Begins a render pass with the specified attachments.
     void beginRenderPass(const RenderPass& renderPass) override;
 
     /// Ends the current render pass.
@@ -174,9 +175,11 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DeviceContext3> deferredContext_;
     Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain_;
     std::vector<std::shared_ptr<RenderTarget2DDirect3D11>> renderTargets_;
+    std::array<bool, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT> discardColor_ = {};
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> discardDepthStencil_;
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
     std::vector<std::weak_ptr<Texture>> weakTextures_;
-    std::vector<std::weak_ptr<Texture>> weakRenderTargets_;
+    AttachmentFormats renderPassFormats_;
 #endif
     static constexpr std::size_t MaxTextureCount = 8;
     std::array<ID3D11ShaderResourceView*, MaxTextureCount> textureResourceViews_;

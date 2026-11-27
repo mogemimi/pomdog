@@ -6,6 +6,7 @@
 #include "pomdog/basic/types.h"
 #include "pomdog/gpu/command_list.h"
 #include "pomdog/gpu/vulkan/prerequisites_vulkan.h"
+#include "pomdog/gpu/vulkan/render_pass_vulkan.h"
 #include "pomdog/memory/unsafe_ptr.h"
 #include "pomdog/utility/errors.h"
 
@@ -27,11 +28,26 @@ class CommandListVulkan final : public CommandList {
 private:
     static constexpr u32 kMaxConstantBufferSlots = 4;
     static constexpr u32 kMaxTextureSlots = 4;
+    static constexpr u32 kFramebufferRetentionResets = 2;
 
+    /// Describes the byte range referenced by a uniform buffer descriptor.
     struct BoundBuffer final {
         VkBuffer buffer = nullptr;
         VkDeviceSize offset = 0;
         VkDeviceSize range = 0;
+    };
+
+    /// Associates a native render pass with the full attachment description used for cache lookup.
+    struct CachedRenderPass final {
+        RenderPassDescVulkan desc;
+        VkRenderPass handle = nullptr;
+    };
+
+    /// Keeps the offscreen attachments alive and tracks resets since the framebuffer was last used.
+    struct CachedFramebuffer final {
+        std::array<std::shared_ptr<Texture>, 9> attachments;
+        VkFramebuffer handle = nullptr;
+        u32 resetsSinceUse = 0;
     };
 
     ::VkDevice device_ = nullptr;
@@ -43,16 +59,35 @@ private:
     std::array<std::optional<BoundBuffer>, kMaxConstantBufferSlots> boundConstantBuffers_;
     std::array<VkImageView, kMaxTextureSlots> boundTextures_ = {};
     std::array<VkSampler, kMaxTextureSlots> boundSamplers_ = {};
-    std::vector<::VkRenderPass> mrtRenderPasses_;
-    std::vector<::VkFramebuffer> mrtFramebuffers_;
+    std::vector<CachedRenderPass> renderPassCache_;
+    std::vector<CachedFramebuffer> framebufferCache_;
+    std::unique_ptr<Error> fatalError_;
     ::VkIndexType indexType_ = {};
     bool isRecording_ = false;
     bool isInRenderPass_ = false;
     bool isDiscarded_ = false;
     bool descriptorsDirty_ = false;
+    bool usesBackBuffer_ = false;
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    RenderPassDescVulkan renderPassDesc_ = {};
+#endif
 
     void flushDescriptorSets();
     void clearBoundResources();
+
+    /// Gets or creates a render pass keyed by attachment formats, operations, and layouts.
+    [[nodiscard]] VkResult
+    getOrCreateRenderPass(const RenderPassDescVulkan& desc, VkRenderPass& renderPass);
+
+    /// Gets or creates an offscreen framebuffer keyed by its attachments.
+    /// Compatible load and store variants share the same framebuffer.
+    [[nodiscard]] VkResult
+    getOrCreateFramebuffer(
+        VkRenderPass renderPass,
+        VkExtent2D extent,
+        const std::array<std::shared_ptr<Texture>, 9>& attachments,
+        std::span<const VkImageView> views,
+        VkFramebuffer& framebuffer);
 
 public:
     CommandListVulkan() = delete;
@@ -66,6 +101,14 @@ public:
     /// Gets the underlying Vulkan command buffer.
     [[nodiscard]] ::VkCommandBuffer
     getCommandBuffer() const noexcept;
+
+    /// Returns the error that prevents this command list from being submitted.
+    [[nodiscard]] unsafe_ptr<const Error>
+    getFatalError() const noexcept;
+
+    /// Returns whether the recorded commands render to the acquired back buffer.
+    [[nodiscard]] bool
+    usesBackBuffer() const noexcept;
 
     /// Declares that recording to the command list is completed.
     void close() override;
@@ -101,7 +144,7 @@ public:
     ///
     /// While the swap chain is out of date or unusable, such as after an image
     /// cannot be acquired, skips render passes and draws until reset().
-    void beginRenderPass(RenderPass&& renderPass) override;
+    void beginRenderPass(RenderPass renderPass) override;
 
     /// Ends the current render pass.
     void endRenderPass() override;

@@ -260,6 +260,8 @@ PipelineStateMetal::initialize(
 {
     POMDOG_ASSERT(device != nullptr);
 
+    attachmentFormats_ = makeAttachmentFormats(descriptor);
+
 #if defined(POMDOG_DEBUG_BUILD)
     if (auto err = gpu::InputLayoutBuilder::validate(descriptor.inputLayout); err != nullptr) {
         return errors::wrap(std::move(err), "input layout validation failed");
@@ -405,6 +407,12 @@ MTLPrimitiveType
 PipelineStateMetal::getPrimitiveType() const noexcept
 {
     return primitiveType_;
+}
+
+const AttachmentFormats&
+PipelineStateMetal::getAttachmentFormats() const noexcept
+{
+    return attachmentFormats_;
 }
 
 } // namespace pomdog::gpu::detail::metal

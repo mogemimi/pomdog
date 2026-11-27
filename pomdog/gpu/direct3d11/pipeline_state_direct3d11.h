@@ -3,6 +3,7 @@
 #pragma once
 
 #include "pomdog/basic/conditional_compilation.h"
+#include "pomdog/gpu/backends/attachment_formats.h"
 #include "pomdog/gpu/direct3d11/prerequisites_direct3d11.h"
 #include "pomdog/gpu/pipeline_state.h"
 #include "pomdog/memory/unsafe_ptr.h"
@@ -32,6 +33,10 @@ public:
         unsafe_ptr<ID3D11DeviceContext> deviceContext,
         FLOAT const blendFactor[4]);
 
+    /// Gets the attachment formats that the pipeline renders to.
+    [[nodiscard]] const AttachmentFormats&
+    getAttachmentFormats() const noexcept;
+
 private:
     Microsoft::WRL::ComPtr<ID3D11VertexShader> vertexShader_;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShader_;
@@ -39,6 +44,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11BlendState> blendState_;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState_;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencilState_;
+    AttachmentFormats attachmentFormats_;
     UINT sampleMask_ = 0;
     D3D11_PRIMITIVE_TOPOLOGY primitiveTopology_ = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
 };

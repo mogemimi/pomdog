@@ -188,6 +188,7 @@ PipelineStateGL4::initialize(const PipelineDesc& descriptor) noexcept
     }
 
     primitiveTopology_ = toPrimitiveTopology(descriptor.primitiveTopology);
+    attachmentFormats_ = makeAttachmentFormats(descriptor);
 
     auto vertexShader = std::dynamic_pointer_cast<VertexShaderGL4>(descriptor.vertexShader);
     if (vertexShader == nullptr) {
@@ -269,6 +270,12 @@ PrimitiveTopologyGL4
 PipelineStateGL4::getPrimitiveTopology() const noexcept
 {
     return primitiveTopology_;
+}
+
+const AttachmentFormats&
+PipelineStateGL4::getAttachmentFormats() const noexcept
+{
+    return attachmentFormats_;
 }
 
 } // namespace pomdog::gpu::detail::gl4

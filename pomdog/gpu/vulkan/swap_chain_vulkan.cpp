@@ -1,6 +1,7 @@
 // Copyright mogemimi. Distributed under the MIT license.
 
 #include "pomdog/gpu/vulkan/swap_chain_vulkan.h"
+#include "pomdog/gpu/vulkan/render_pass_vulkan.h"
 #include "pomdog/gpu/vulkan/vulkan_format_helper.h"
 #include "pomdog/utility/assert.h"
 #include "pomdog/utility/errors.h"
@@ -128,11 +129,6 @@ SwapChainVulkan::initialize(
         return errors::wrap(std::move(err), "failed to create swap chain");
     }
 
-    // NOTE: Create render pass (uses surface format from swap chain)
-    if (auto err = createRenderPass(); err != nullptr) {
-        return errors::wrap(std::move(err), "failed to create render pass");
-    }
-
     // NOTE: Create depth buffer if requested
     if (depthFormat_ != VK_FORMAT_UNDEFINED) {
         if (auto err = createDepthResources(); err != nullptr) {
@@ -145,12 +141,6 @@ SwapChainVulkan::initialize(
         return errors::wrap(std::move(err), "failed to create image views");
     }
 
-    // NOTE: Create framebuffers using image views and render pass
-    if (auto err = createFramebuffers(); err != nullptr) {
-        return errors::wrap(std::move(err), "failed to create framebuffers");
-    }
-
-    // NOTE: Create per-image synchronization semaphores
     if (auto err = createSyncObjects(); err != nullptr) {
         return errors::wrap(std::move(err), "failed to create sync objects");
     }
@@ -170,16 +160,6 @@ void SwapChainVulkan::shutdown()
     destroySyncObjects();
     destroyDepthResources();
 
-    if (renderPass_ != nullptr) {
-        vkDestroyRenderPass(device_, renderPass_, nullptr);
-        renderPass_ = nullptr;
-    }
-
-    if (loadRenderPass_ != nullptr) {
-        vkDestroyRenderPass(device_, loadRenderPass_, nullptr);
-        loadRenderPass_ = nullptr;
-    }
-
     if (surface_ != nullptr && instance_ != nullptr) {
         vkDestroySurfaceKHR(instance_, surface_, nullptr);
         surface_ = nullptr;
@@ -196,13 +176,13 @@ VkResult SwapChainVulkan::acquireNextImage()
 
     POMDOG_ASSERT(device_ != nullptr);
     POMDOG_ASSERT(swapChain_ != nullptr);
-    POMDOG_ASSERT(frameIndex_ < imageAvailableSemaphores_.size());
+    POMDOG_ASSERT(imageAvailableSemaphore_ != nullptr);
 
     auto result = vkAcquireNextImageKHR(
         device_,
         swapChain_,
         std::numeric_limits<u64>::max(),
-        imageAvailableSemaphores_[frameIndex_],
+        imageAvailableSemaphore_,
         nullptr, // fence
         &currentImageIndex_);
 
@@ -220,48 +200,67 @@ VkResult SwapChainVulkan::acquireNextImage()
     return result;
 }
 
-VkRenderPass SwapChainVulkan::getRenderPass() const noexcept
+bool SwapChainVulkan::isCurrentImageInitialized() const noexcept
 {
-    return renderPass_;
-}
-
-VkRenderPass SwapChainVulkan::getClearRenderPass() const noexcept
-{
-    return renderPass_;
-}
-
-VkRenderPass SwapChainVulkan::getLoadRenderPass() const noexcept
-{
-    return loadRenderPass_;
-}
-
-VkRenderPass SwapChainVulkan::selectRenderPass(bool hasClearColor) noexcept
-{
+    POMDOG_ASSERT(imageAcquired_);
     POMDOG_ASSERT(currentImageIndex_ < imageInitialized_.size());
-    if (hasClearColor || !imageInitialized_[currentImageIndex_]) {
-        imageInitialized_[currentImageIndex_] = true;
-        return renderPass_; // CLEAR pass (initialLayout = UNDEFINED, always safe)
-    }
-    return loadRenderPass_; // LOAD pass (initialLayout = PRESENT_SRC_KHR)
+    return imageInitialized_[currentImageIndex_];
 }
 
-VkFramebuffer SwapChainVulkan::getCurrentFramebuffer() const noexcept
+void SwapChainVulkan::markCurrentImageInitialized() noexcept
+{
+    POMDOG_ASSERT(imageAcquired_);
+    POMDOG_ASSERT(currentImageIndex_ < imageInitialized_.size());
+    imageInitialized_[currentImageIndex_] = true;
+}
+
+bool SwapChainVulkan::isDepthInitialized() const noexcept
+{
+    return depthInitialized_;
+}
+
+void SwapChainVulkan::markDepthInitialized() noexcept
+{
+    POMDOG_ASSERT(depthImageView_ != nullptr);
+    depthInitialized_ = true;
+}
+
+VkResult SwapChainVulkan::getCurrentFramebuffer(VkRenderPass renderPass, bool useDepthStencil, VkFramebuffer& framebuffer) noexcept
 {
     POMDOG_ASSERT(imageAcquired_);
     POMDOG_ASSERT(currentImageIndex_ < framebuffers_.size());
-    return framebuffers_[currentImageIndex_];
+    POMDOG_ASSERT(!useDepthStencil || (depthImageView_ != nullptr));
+
+    // NOTE: Load and store operations do not affect render pass compatibility.
+    auto& cached = framebuffers_[currentImageIndex_][useDepthStencil ? 1 : 0];
+    if (cached == nullptr) {
+        const std::array<VkImageView, 2> attachments = {imageViews_[currentImageIndex_], depthImageView_};
+        VkFramebuffer created = nullptr;
+        const auto result = createFramebuffer(device_, renderPass, extent_, std::span{attachments}.first(useDepthStencil ? 2 : 1), created);
+        if (result != VK_SUCCESS) {
+            return result;
+        }
+        cached = created;
+    }
+    framebuffer = cached;
+    return VK_SUCCESS;
 }
 
-VkSemaphore SwapChainVulkan::getImageAvailableSemaphore() const noexcept
+VkSemaphore SwapChainVulkan::getRenderWaitSemaphore() const noexcept
 {
-    POMDOG_ASSERT(frameIndex_ < imageAvailableSemaphores_.size());
-    return imageAvailableSemaphores_[frameIndex_];
+    POMDOG_ASSERT(imageAcquired_);
+    if (renderingSubmitted_) {
+        return getRenderFinishedSemaphore();
+    }
+    return imageAvailableSemaphore_;
 }
 
 VkSemaphore SwapChainVulkan::getRenderFinishedSemaphore() const noexcept
 {
-    POMDOG_ASSERT(frameIndex_ < renderFinishedSemaphores_.size());
-    return renderFinishedSemaphores_[frameIndex_];
+    POMDOG_ASSERT(imageAcquired_);
+    POMDOG_ASSERT(currentImageIndex_ < renderFinishedSemaphores_.size());
+    // NOTE: Reacquiring this image orders reuse after its previous presentation wait.
+    return renderFinishedSemaphores_[currentImageIndex_];
 }
 
 VkSwapchainKHR SwapChainVulkan::getSwapChain() const noexcept
@@ -284,9 +283,20 @@ VkFormat SwapChainVulkan::getSurfaceFormat() const noexcept
     return surfaceFormat_;
 }
 
-bool SwapChainVulkan::isImageAcquired() const noexcept
+VkFormat SwapChainVulkan::getDepthFormat() const noexcept
 {
-    return imageAcquired_;
+    return depthFormat_;
+}
+
+bool SwapChainVulkan::isRenderingSubmitted() const noexcept
+{
+    return renderingSubmitted_;
+}
+
+void SwapChainVulkan::markRenderingSubmitted() noexcept
+{
+    POMDOG_ASSERT(imageAcquired_);
+    renderingSubmitted_ = true;
 }
 
 bool SwapChainVulkan::isOutOfDate() const noexcept
@@ -308,10 +318,7 @@ SwapChainVulkan::getFatalError() const noexcept
 void SwapChainVulkan::resetAcquiredState() noexcept
 {
     imageAcquired_ = false;
-    // NOTE: Advance to the next frame's semaphore pair
-    if (!imageAvailableSemaphores_.empty()) {
-        frameIndex_ = (frameIndex_ + 1) % static_cast<u32>(imageAvailableSemaphores_.size());
-    }
+    renderingSubmitted_ = false;
 }
 
 std::unique_ptr<Error>
@@ -342,19 +349,6 @@ SwapChainVulkan::recreate(i32 width, i32 height)
         return errors::wrap(std::move(err), "failed to recreate swap chain");
     }
 
-    // NOTE: Render pass format may have changed, recreate
-    if (renderPass_ != nullptr) {
-        vkDestroyRenderPass(device_, renderPass_, nullptr);
-        renderPass_ = nullptr;
-    }
-    if (loadRenderPass_ != nullptr) {
-        vkDestroyRenderPass(device_, loadRenderPass_, nullptr);
-        loadRenderPass_ = nullptr;
-    }
-    if (auto err = createRenderPass(); err != nullptr) {
-        return errors::wrap(std::move(err), "failed to recreate render pass");
-    }
-
     // NOTE: Recreate depth buffer for new extent
     destroyDepthResources();
     if (depthFormat_ != VK_FORMAT_UNDEFINED) {
@@ -367,19 +361,14 @@ SwapChainVulkan::recreate(i32 width, i32 height)
         return errors::wrap(std::move(err), "failed to recreate image views");
     }
 
-    if (auto err = createFramebuffers(); err != nullptr) {
-        return errors::wrap(std::move(err), "failed to recreate framebuffers");
-    }
-
     // NOTE: Recreate semaphores for the new image count
     destroySyncObjects();
     if (auto err = createSyncObjects(); err != nullptr) {
         return errors::wrap(std::move(err), "failed to recreate sync objects");
     }
 
-    imageAcquired_ = false;
+    resetAcquiredState();
     outOfDate_ = false;
-    frameIndex_ = 0;
     return nullptr;
 }
 
@@ -508,6 +497,7 @@ SwapChainVulkan::createImageViews()
     POMDOG_ASSERT(device_ != nullptr);
 
     imageViews_.resize(images_.size());
+    framebuffers_.resize(images_.size());
 
     for (std::size_t i = 0; i < images_.size(); i++) {
         VkImageViewCreateInfo createInfo = {};
@@ -533,139 +523,17 @@ SwapChainVulkan::createImageViews()
     return nullptr;
 }
 
-std::unique_ptr<Error>
-SwapChainVulkan::createRenderPass()
-{
-    POMDOG_ASSERT(device_ != nullptr);
-
-    // NOTE: Color attachment for the swap chain image
-    VkAttachmentDescription colorAttachment = {};
-    colorAttachment.format = surfaceFormat_;
-    colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-
-    VkAttachmentReference colorAttachmentRef = {};
-    colorAttachmentRef.attachment = 0;
-    colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-    // NOTE: Prepare attachments array: color, and optionally depth
-    std::array<VkAttachmentDescription, 2> attachments = {colorAttachment, {}};
-    u32 attachmentCount = 1;
-
-    VkAttachmentReference depthAttachmentRef = {};
-    VkAttachmentReference* pDepthRef = nullptr;
-
-    if (depthFormat_ != VK_FORMAT_UNDEFINED) {
-        auto& depthAttachment = attachments[1];
-        depthAttachment.format = depthFormat_;
-        depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-        depthAttachmentRef.attachment = 1;
-        depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        pDepthRef = &depthAttachmentRef;
-        attachmentCount = 2;
-    }
-
-    VkSubpassDescription subpass = {};
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.colorAttachmentCount = 1;
-    subpass.pColorAttachments = &colorAttachmentRef;
-    subpass.pDepthStencilAttachment = pDepthRef;
-
-    // NOTE: Subpass dependency to ensure color attachment output is ready
-    VkSubpassDependency dependency = {};
-    dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-    dependency.dstSubpass = 0;
-    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.srcAccessMask = 0;
-    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-
-    if (depthFormat_ != VK_FORMAT_UNDEFINED) {
-        dependency.srcStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-    }
-
-    VkRenderPassCreateInfo renderPassInfo = {};
-    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    renderPassInfo.attachmentCount = attachmentCount;
-    renderPassInfo.pAttachments = attachments.data();
-    renderPassInfo.subpassCount = 1;
-    renderPassInfo.pSubpasses = &subpass;
-    renderPassInfo.dependencyCount = 1;
-    renderPassInfo.pDependencies = &dependency;
-
-    if (vkCreateRenderPass(device_, &renderPassInfo, nullptr, &renderPass_) != VK_SUCCESS) {
-        return errors::make("failed to create render pass");
-    }
-
-    // NOTE: Create load render pass (preserves previous contents)
-    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-    colorAttachment.initialLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    attachments[0] = colorAttachment;
-
-    if (depthFormat_ != VK_FORMAT_UNDEFINED) {
-        attachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-        attachments[1].initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-    }
-
-    if (vkCreateRenderPass(device_, &renderPassInfo, nullptr, &loadRenderPass_) != VK_SUCCESS) {
-        return errors::make("failed to create load render pass");
-    }
-
-    return nullptr;
-}
-
-std::unique_ptr<Error>
-SwapChainVulkan::createFramebuffers()
-{
-    POMDOG_ASSERT(device_ != nullptr);
-    POMDOG_ASSERT(renderPass_ != nullptr);
-
-    framebuffers_.resize(imageViews_.size());
-
-    for (std::size_t i = 0; i < imageViews_.size(); i++) {
-        std::array<VkImageView, 2> attachments = {imageViews_[i], depthImageView_};
-        const u32 attachmentCount = (depthImageView_ != nullptr) ? 2 : 1;
-
-        VkFramebufferCreateInfo framebufferInfo = {};
-        framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        framebufferInfo.renderPass = renderPass_;
-        framebufferInfo.attachmentCount = attachmentCount;
-        framebufferInfo.pAttachments = attachments.data();
-        framebufferInfo.width = extent_.width;
-        framebufferInfo.height = extent_.height;
-        framebufferInfo.layers = 1;
-
-        if (vkCreateFramebuffer(device_, &framebufferInfo, nullptr, &framebuffers_[i]) != VK_SUCCESS) {
-            return errors::make("failed to create framebuffer");
-        }
-    }
-
-    return nullptr;
-}
-
 void SwapChainVulkan::destroySwapChainResources()
 {
     if (device_ == nullptr) {
         return;
     }
 
-    for (auto& fb : framebuffers_) {
-        if (fb != nullptr) {
-            vkDestroyFramebuffer(device_, fb, nullptr);
+    for (const auto& variants : framebuffers_) {
+        for (const auto framebuffer : variants) {
+            if (framebuffer != nullptr) {
+                vkDestroyFramebuffer(device_, framebuffer, nullptr);
+            }
         }
     }
     framebuffers_.clear();
@@ -691,6 +559,9 @@ SwapChainVulkan::createDepthResources()
     POMDOG_ASSERT(device_ != nullptr);
     POMDOG_ASSERT(physicalDevice_ != nullptr);
     POMDOG_ASSERT(depthFormat_ != VK_FORMAT_UNDEFINED);
+
+    // NOTE: A new image starts in the undefined layout, so its first pass cannot load it.
+    depthInitialized_ = false;
 
     // Create depth image
     VkImageCreateInfo imageInfo = {};
@@ -787,23 +658,21 @@ SwapChainVulkan::createSyncObjects()
     POMDOG_ASSERT(device_ != nullptr);
     POMDOG_ASSERT(!images_.empty());
 
-    const auto count = images_.size();
-    imageAvailableSemaphores_.resize(count);
-    renderFinishedSemaphores_.resize(count);
-
     VkSemaphoreCreateInfo semaphoreInfo = {};
     semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
-    for (std::size_t i = 0; i < count; i++) {
-        if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &imageAvailableSemaphores_[i]) != VK_SUCCESS) {
-            return errors::make("failed to create imageAvailable semaphore");
-        }
-        if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &renderFinishedSemaphores_[i]) != VK_SUCCESS) {
+    // NOTE: The graphics queue waits for each submission, so one acquire semaphore is enough.
+    if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &imageAvailableSemaphore_) != VK_SUCCESS) {
+        return errors::make("failed to create imageAvailable semaphore");
+    }
+
+    renderFinishedSemaphores_.resize(images_.size());
+    for (auto& semaphore : renderFinishedSemaphores_) {
+        if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &semaphore) != VK_SUCCESS) {
             return errors::make("failed to create renderFinished semaphore");
         }
     }
 
-    frameIndex_ = 0;
     return nullptr;
 }
 
@@ -820,12 +689,10 @@ void SwapChainVulkan::destroySyncObjects()
     }
     renderFinishedSemaphores_.clear();
 
-    for (auto& sem : imageAvailableSemaphores_) {
-        if (sem != nullptr) {
-            vkDestroySemaphore(device_, sem, nullptr);
-        }
+    if (imageAvailableSemaphore_ != nullptr) {
+        vkDestroySemaphore(device_, imageAvailableSemaphore_, nullptr);
+        imageAvailableSemaphore_ = nullptr;
     }
-    imageAvailableSemaphores_.clear();
 }
 
 } // namespace pomdog::gpu::detail::vulkan

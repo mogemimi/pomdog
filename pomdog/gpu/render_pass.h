@@ -13,7 +13,6 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <array>
 #include <memory>
 #include <optional>
-#include <tuple>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
 namespace pomdog::gpu {
@@ -22,28 +21,89 @@ class Texture;
 
 namespace pomdog::gpu {
 
-/// RenderTargetAndClearColor pairs a render target texture with an optional clear color.
-using RenderTargetAndClearColor = std::tuple<std::shared_ptr<Texture>, std::optional<Vector4>>;
+/// Selects how a render pass initializes the contents of an attachment when it begins.
+enum class AttachmentLoadOp : u8 {
+    /// Keeps the contents that an earlier pass stored.
+    Load,
 
-/// RenderPass describes the render targets, depth-stencil buffer, and clear values for a single rendering pass.
+    /// Fills the entire attachment with its clear value, regardless of the viewport and scissor rectangle.
+    Clear,
+
+    /// Leaves the previous contents undefined. Write every pixel that the pass reads or stores.
+    Discard,
+};
+
+/// Selects whether a render pass keeps the contents of an attachment when it ends.
+enum class AttachmentStoreOp : u8 {
+    /// Keeps the contents for later passes, sampling, or presentation.
+    Store,
+
+    /// Leaves the contents undefined after the pass.
+    Discard,
+};
+
+/// ColorAttachment describes a color attachment of a render pass.
+struct ColorAttachment final {
+    /// The render target that the pass draws into.
+    /// A null texture in slot zero selects the back buffer. In any later slot, it ends the attachment list.
+    std::shared_ptr<Texture> texture = nullptr;
+
+    /// How the pass initializes the attachment.
+    AttachmentLoadOp loadOp = AttachmentLoadOp::Load;
+
+    /// Whether the pass keeps its result.
+    AttachmentStoreOp storeOp = AttachmentStoreOp::Store;
+
+    /// The color that AttachmentLoadOp::Clear writes.
+    Vector4 clearValue = Vector4{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
+/// DepthStencilAttachment describes the depth and stencil attachment of a render pass.
+struct DepthStencilAttachment final {
+    /// The depth-stencil buffer that the pass uses.
+    /// A null texture selects the back buffer's depth-stencil buffer and must be used exactly when
+    /// color slot zero selects the back buffer. The pass then has no depth or stencil if the back
+    /// buffer was created without a depth-stencil format.
+    std::shared_ptr<Texture> texture = nullptr;
+
+    /// How the pass initializes the depth aspect.
+    AttachmentLoadOp depthLoadOp = AttachmentLoadOp::Load;
+
+    /// Whether the pass keeps the depth aspect.
+    AttachmentStoreOp depthStoreOp = AttachmentStoreOp::Store;
+
+    /// The depth that AttachmentLoadOp::Clear writes, from 0 to 1.
+    f32 depthClearValue = 1.0f;
+
+    /// How the pass initializes the stencil aspect. Ignored for formats without stencil.
+    AttachmentLoadOp stencilLoadOp = AttachmentLoadOp::Load;
+
+    /// Whether the pass keeps the stencil aspect. Ignored for formats without stencil.
+    AttachmentStoreOp stencilStoreOp = AttachmentStoreOp::Store;
+
+    /// The stencil value that AttachmentLoadOp::Clear writes.
+    u8 stencilClearValue = 0;
+};
+
+/// RenderPass describes the attachments of a rendering pass and their contents at its boundaries.
+///
+/// The attachment formats must match the formats of every pipeline that draws in the pass.
+///
+/// Every field of RenderPass, ColorAttachment, and DepthStencilAttachment has a default member
+/// initializer, so a designated initializer can omit any of them without a missing-field warning.
 struct POMDOG_EXPORT RenderPass final {
-    /// An array of render targets.
-    std::array<RenderTargetAndClearColor, 8> renderTargets;
+    /// Contiguous color attachments starting at slot zero.
+    /// Offscreen color and depth-stencil attachments must have the same size.
+    std::array<ColorAttachment, 8> colorAttachments = {};
 
-    /// A depth stencil buffer.
-    std::shared_ptr<Texture> depthStencilBuffer;
+    /// The depth and stencil attachment, or nullopt for a pass without depth and stencil.
+    std::optional<DepthStencilAttachment> depthStencilAttachment = std::nullopt;
 
-    /// A viewport for projection transformations and clipping.
-    std::optional<Viewport> viewport;
+    /// The viewport at the start of the pass. Covers the entire attachment when nullopt.
+    std::optional<Viewport> viewport = std::nullopt;
 
-    /// A scissor rectangle for a scissor test.
-    std::optional<Rect2D> scissorRect;
-
-    /// The depth value to use when the depth buffer is cleared.
-    std::optional<f32> clearDepth;
-
-    /// The stencil value to use when the stencil buffer is cleared.
-    std::optional<u8> clearStencil;
+    /// The scissor rectangle at the start of the pass. Covers the entire attachment when nullopt.
+    std::optional<Rect2D> scissorRect = std::nullopt;
 };
 
 } // namespace pomdog::gpu

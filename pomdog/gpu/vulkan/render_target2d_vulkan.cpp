@@ -7,7 +7,6 @@
 #include "pomdog/utility/assert.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
-#include <array>
 #include <cstring>
 #include <optional>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
@@ -29,89 +28,6 @@ findMemoryType(VkPhysicalDevice physicalDevice, u32 typeFilter, VkMemoryProperty
     return std::nullopt;
 }
 
-[[nodiscard]] std::tuple<VkRenderPass, std::unique_ptr<Error>>
-createRenderPassForRT(
-    VkDevice device,
-    VkFormat colorFormat,
-    VkAttachmentLoadOp loadOp,
-    VkImageLayout initialLayout,
-    VkFormat depthFormat) noexcept
-{
-    std::array<VkAttachmentDescription, 2> attachments = {};
-    u32 attachmentCount = 0;
-
-    auto& colorAttachment = attachments[attachmentCount];
-    colorAttachment.format = colorFormat;
-    colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    colorAttachment.loadOp = loadOp;
-    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    colorAttachment.initialLayout = initialLayout;
-    colorAttachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    ++attachmentCount;
-
-    VkAttachmentReference colorRef = {};
-    colorRef.attachment = 0;
-    colorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-    VkAttachmentReference depthRef = {};
-    VkAttachmentReference* pDepthRef = nullptr;
-
-    if (depthFormat != VK_FORMAT_UNDEFINED) {
-        auto& depthAttachment = attachments[attachmentCount];
-        depthAttachment.format = depthFormat;
-        depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-        depthRef.attachment = attachmentCount;
-        depthRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        pDepthRef = &depthRef;
-        ++attachmentCount;
-    }
-
-    VkSubpassDescription subpass = {};
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.colorAttachmentCount = 1;
-    subpass.pColorAttachments = &colorRef;
-    subpass.pDepthStencilAttachment = pDepthRef;
-
-    VkSubpassDependency dependency = {};
-    dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-    dependency.dstSubpass = 0;
-    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.srcAccessMask = 0;
-    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-
-    if (depthFormat != VK_FORMAT_UNDEFINED) {
-        dependency.srcStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-    }
-
-    VkRenderPassCreateInfo renderPassInfo = {};
-    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    renderPassInfo.attachmentCount = attachmentCount;
-    renderPassInfo.pAttachments = attachments.data();
-    renderPassInfo.subpassCount = 1;
-    renderPassInfo.pSubpasses = &subpass;
-    renderPassInfo.dependencyCount = 1;
-    renderPassInfo.pDependencies = &dependency;
-
-    VkRenderPass renderPass = nullptr;
-    auto result = vkCreateRenderPass(device, &renderPassInfo, nullptr, &renderPass);
-    if (result != VK_SUCCESS) {
-        return std::make_tuple(nullptr, errors::make("failed to create VkRenderPass for render target"));
-    }
-    return std::make_tuple(renderPass, nullptr);
-}
-
 } // namespace
 
 std::unique_ptr<Error>
@@ -124,8 +40,7 @@ RenderTarget2DVulkan::initialize(
     i32 pixelHeight,
     i32 levelCount,
     PixelFormat format,
-    [[maybe_unused]] i32 multiSampleCount,
-    ::VkFormat depthFormat) noexcept
+    [[maybe_unused]] i32 multiSampleCount) noexcept
 {
     POMDOG_ASSERT(device != nullptr);
     POMDOG_ASSERT(physicalDevice != nullptr);
@@ -142,7 +57,6 @@ RenderTarget2DVulkan::initialize(
     pixelHeight_ = pixelHeight;
     levelCount_ = levelCount;
     format_ = format;
-    depthFormat_ = depthFormat;
 
     const auto vkFormat = toSurfaceFormat(format);
 
@@ -212,112 +126,12 @@ RenderTarget2DVulkan::initialize(
         return errors::make("failed to create VkImageView for render target");
     }
 
-    // NOTE: Create per-render-target depth buffer if the app uses depth
-    if (depthFormat_ != VK_FORMAT_UNDEFINED) {
-        VkImageCreateInfo depthImageInfo = {};
-        depthImageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-        depthImageInfo.imageType = VK_IMAGE_TYPE_2D;
-        depthImageInfo.format = depthFormat_;
-        depthImageInfo.extent.width = static_cast<u32>(pixelWidth);
-        depthImageInfo.extent.height = static_cast<u32>(pixelHeight);
-        depthImageInfo.extent.depth = 1;
-        depthImageInfo.mipLevels = 1;
-        depthImageInfo.arrayLayers = 1;
-        depthImageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
-        depthImageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-        depthImageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-        depthImageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        depthImageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-
-        result = vkCreateImage(device_, &depthImageInfo, nullptr, &depthImage_);
+    if (levelCount > 1) {
+        viewInfo.subresourceRange.levelCount = 1;
+        result = vkCreateImageView(device_, &viewInfo, nullptr, &baseMipView_);
         if (result != VK_SUCCESS) {
-            return errors::make("failed to create depth image for render target");
+            return errors::make("failed to create base mip view for render target");
         }
-
-        VkMemoryRequirements depthMemReqs;
-        vkGetImageMemoryRequirements(device_, depthImage_, &depthMemReqs);
-
-        const auto depthMemType = findMemoryType(
-            physicalDevice_, depthMemReqs.memoryTypeBits,
-            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        if (!depthMemType) {
-            return errors::make("failed to find memory type for RT depth buffer");
-        }
-
-        VkMemoryAllocateInfo depthAllocInfo = {};
-        depthAllocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        depthAllocInfo.allocationSize = depthMemReqs.size;
-        depthAllocInfo.memoryTypeIndex = *depthMemType;
-
-        result = vkAllocateMemory(device_, &depthAllocInfo, nullptr, &depthMemory_);
-        if (result != VK_SUCCESS) {
-            return errors::make("failed to allocate RT depth buffer memory");
-        }
-
-        result = vkBindImageMemory(device_, depthImage_, depthMemory_, 0);
-        if (result != VK_SUCCESS) {
-            return errors::make("failed to bind RT depth buffer memory");
-        }
-
-        VkImageAspectFlags depthAspect = VK_IMAGE_ASPECT_DEPTH_BIT;
-        if (depthFormat_ == VK_FORMAT_D24_UNORM_S8_UINT ||
-            depthFormat_ == VK_FORMAT_D32_SFLOAT_S8_UINT) {
-            depthAspect |= VK_IMAGE_ASPECT_STENCIL_BIT;
-        }
-
-        VkImageViewCreateInfo depthViewInfo = {};
-        depthViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-        depthViewInfo.image = depthImage_;
-        depthViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-        depthViewInfo.format = depthFormat_;
-        depthViewInfo.subresourceRange.aspectMask = depthAspect;
-        depthViewInfo.subresourceRange.baseMipLevel = 0;
-        depthViewInfo.subresourceRange.levelCount = 1;
-        depthViewInfo.subresourceRange.baseArrayLayer = 0;
-        depthViewInfo.subresourceRange.layerCount = 1;
-
-        result = vkCreateImageView(device_, &depthViewInfo, nullptr, &depthImageView_);
-        if (result != VK_SUCCESS) {
-            return errors::make("failed to create depth image view for render target");
-        }
-    }
-
-    // NOTE: Create render pass for clear operations (initialLayout = UNDEFINED, loadOp = CLEAR)
-    {
-        auto [rp, err] = createRenderPassForRT(
-            device_, vkFormat, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_IMAGE_LAYOUT_UNDEFINED, depthFormat_);
-        if (err != nullptr) {
-            return errors::wrap(std::move(err), "failed to create clear render pass");
-        }
-        clearRenderPass_ = rp;
-    }
-
-    // NOTE: Create render pass for load operations (initialLayout = SHADER_READ_ONLY, loadOp = LOAD)
-    {
-        auto [rp, err] = createRenderPassForRT(
-            device_, vkFormat, VK_ATTACHMENT_LOAD_OP_LOAD, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, depthFormat_);
-        if (err != nullptr) {
-            return errors::wrap(std::move(err), "failed to create load render pass");
-        }
-        loadRenderPass_ = rp;
-    }
-
-    // NOTE: Create framebuffer (compatible with both render passes)
-    std::array<VkImageView, 2> fbAttachments = {imageView_, depthImageView_};
-    const u32 fbAttachmentCount = (depthImageView_ != nullptr) ? 2 : 1;
-
-    VkFramebufferCreateInfo fbInfo = {};
-    fbInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-    fbInfo.renderPass = clearRenderPass_;
-    fbInfo.attachmentCount = fbAttachmentCount;
-    fbInfo.pAttachments = fbAttachments.data();
-    fbInfo.width = static_cast<u32>(pixelWidth);
-    fbInfo.height = static_cast<u32>(pixelHeight);
-    fbInfo.layers = 1;
-
-    result = vkCreateFramebuffer(device_, &fbInfo, nullptr, &framebuffer_);
-    if (result != VK_SUCCESS) {
-        return errors::make("failed to create VkFramebuffer for render target");
     }
 
     // NOTE: Transition color image from UNDEFINED to SHADER_READ_ONLY_OPTIMAL
@@ -376,29 +190,8 @@ RenderTarget2DVulkan::initialize(
 
 RenderTarget2DVulkan::~RenderTarget2DVulkan()
 {
-    if (framebuffer_ != nullptr) {
-        POMDOG_ASSERT(device_ != nullptr);
-        vkDestroyFramebuffer(device_, framebuffer_, nullptr);
-    }
-    if (loadRenderPass_ != nullptr) {
-        POMDOG_ASSERT(device_ != nullptr);
-        vkDestroyRenderPass(device_, loadRenderPass_, nullptr);
-    }
-    if (clearRenderPass_ != nullptr) {
-        POMDOG_ASSERT(device_ != nullptr);
-        vkDestroyRenderPass(device_, clearRenderPass_, nullptr);
-    }
-    if (depthImageView_ != nullptr) {
-        POMDOG_ASSERT(device_ != nullptr);
-        vkDestroyImageView(device_, depthImageView_, nullptr);
-    }
-    if (depthImage_ != nullptr) {
-        POMDOG_ASSERT(device_ != nullptr);
-        vkDestroyImage(device_, depthImage_, nullptr);
-    }
-    if (depthMemory_ != nullptr) {
-        POMDOG_ASSERT(device_ != nullptr);
-        vkFreeMemory(device_, depthMemory_, nullptr);
+    if (baseMipView_ != nullptr) {
+        vkDestroyImageView(device_, baseMipView_, nullptr);
     }
     if (imageView_ != nullptr) {
         POMDOG_ASSERT(device_ != nullptr);
@@ -578,19 +371,12 @@ VkImageView RenderTarget2DVulkan::getImageView() const noexcept
     return imageView_;
 }
 
-VkRenderPass RenderTarget2DVulkan::getClearRenderPass() const noexcept
+VkImageView RenderTarget2DVulkan::getAttachmentView() const noexcept
 {
-    return clearRenderPass_;
-}
-
-VkRenderPass RenderTarget2DVulkan::getLoadRenderPass() const noexcept
-{
-    return loadRenderPass_;
-}
-
-VkFramebuffer RenderTarget2DVulkan::getFramebuffer() const noexcept
-{
-    return framebuffer_;
+    if (baseMipView_ != nullptr) {
+        return baseMipView_;
+    }
+    return imageView_;
 }
 
 } // namespace pomdog::gpu::detail::vulkan

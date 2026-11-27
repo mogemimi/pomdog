@@ -7,6 +7,7 @@
 #include "pomdog/gpu/pipeline_desc.h"
 #include "pomdog/gpu/primitive_topology.h"
 #include "pomdog/gpu/vulkan/format_helper.h"
+#include "pomdog/gpu/vulkan/render_pass_vulkan.h"
 #include "pomdog/gpu/vulkan/shader_vulkan.h"
 #include "pomdog/gpu/vulkan/vulkan_format_helper.h"
 #include "pomdog/utility/assert.h"
@@ -418,111 +419,29 @@ createDescriptorSetLayouts(
 }
 
 [[nodiscard]] std::unique_ptr<Error>
-createRenderPass(
+createPipelineRenderPass(
     VkDevice device,
     VkPhysicalDevice physicalDevice,
     const PipelineDesc& descriptor,
+    RenderPassDescVulkan& desc,
     VkRenderPass& renderPass) noexcept
 {
-    std::array<VkAttachmentDescription, 9> colorAttachments;
-    std::array<VkAttachmentReference, 9> colorAttachmentRefs;
-    VkAttachmentReference* depthAttachmentRef = nullptr;
-
-    POMDOG_ASSERT(colorAttachments.size() >= descriptor.renderTargetViewFormats.size());
-    POMDOG_ASSERT(colorAttachmentRefs.size() >= descriptor.renderTargetViewFormats.size());
-
-    u32 attachmentIndex = 0;
-
-    for (const auto& surfaceFormat : descriptor.renderTargetViewFormats) {
-        POMDOG_ASSERT(attachmentIndex < colorAttachments.size());
-        POMDOG_ASSERT(attachmentIndex < colorAttachmentRefs.size());
-
-        auto& colorAttachment = colorAttachments[attachmentIndex];
-        colorAttachment.flags = 0;
-        colorAttachment.format = toSurfaceFormat(surfaceFormat);
-        colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
-        colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        colorAttachment.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-        auto& colorAttachmentRef = colorAttachmentRefs[attachmentIndex];
-        colorAttachmentRef.attachment = attachmentIndex;
-        colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-        ++attachmentIndex;
+    desc = {};
+    if (descriptor.renderTargetViewFormats.size() > desc.colors.size()) {
+        return errors::make("too many render target formats for Vulkan pipeline");
     }
-    const auto colorAttachmentCount = attachmentIndex;
 
+    for (const auto format : descriptor.renderTargetViewFormats) {
+        desc.colors[desc.colorCount++].format = toSurfaceFormat(format);
+    }
     if (descriptor.depthStencilViewFormat != PixelFormat::Invalid) {
-        POMDOG_ASSERT(attachmentIndex < colorAttachments.size());
-        POMDOG_ASSERT(attachmentIndex < colorAttachmentRefs.size());
-
-        auto& depthAttachment = colorAttachments[attachmentIndex];
-        depthAttachment.flags = 0;
-        depthAttachment.format = chooseDepthStencilFormat(physicalDevice, descriptor.depthStencilViewFormat);
-        depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
-        depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-        auto& attachmentRef = colorAttachmentRefs[attachmentIndex];
-        attachmentRef.attachment = attachmentIndex;
-        attachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-        depthAttachmentRef = &attachmentRef;
+        desc.depthStencil.format = chooseDepthStencilFormat(physicalDevice, descriptor.depthStencilViewFormat);
+        desc.depthStencil.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     }
 
-    VkSubpassDescription subpass;
-    subpass.flags = 0;
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.inputAttachmentCount = 0;
-    subpass.pInputAttachments = nullptr;
-    subpass.colorAttachmentCount = colorAttachmentCount;
-    subpass.pColorAttachments = colorAttachmentRefs.data();
-    subpass.pResolveAttachments = nullptr;
-    subpass.pDepthStencilAttachment = depthAttachmentRef;
-    subpass.preserveAttachmentCount = 0;
-    subpass.pPreserveAttachments = nullptr;
-
-    VkSubpassDependency dependency;
-    dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-    dependency.dstSubpass = 0;
-    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.srcAccessMask = 0;
-    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-    dependency.dependencyFlags = 0;
-
-    if (depthAttachmentRef != nullptr) {
-        dependency.srcStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    if (createRenderPass(device, desc, renderPass) != VK_SUCCESS) {
+        return errors::make("failed to create render pass for Vulkan pipeline");
     }
-
-    const auto totalAttachmentCount = colorAttachmentCount + (depthAttachmentRef != nullptr ? 1 : 0);
-
-    VkRenderPassCreateInfo createInfo;
-    createInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    createInfo.pNext = nullptr;
-    createInfo.flags = 0;
-    createInfo.attachmentCount = totalAttachmentCount;
-    createInfo.pAttachments = colorAttachments.data();
-    createInfo.subpassCount = 1;
-    createInfo.pSubpasses = &subpass;
-    createInfo.dependencyCount = 1;
-    createInfo.pDependencies = &dependency;
-
-    auto result = vkCreateRenderPass(device, &createInfo, nullptr, &renderPass);
-    if (result != VK_SUCCESS) {
-        return errors::make("failed to create render pass");
-    }
-
     return nullptr;
 }
 
@@ -674,7 +593,7 @@ PipelineStateVulkan::initialize(
     viewportState.scissorCount = 1;
     viewportState.pScissors = &scissor;
 
-    if (auto err = createRenderPass(device_, physicalDevice, descriptor, renderPass_); err != nullptr) {
+    if (auto err = createPipelineRenderPass(device_, physicalDevice, descriptor, renderPassDesc_, renderPass_); err != nullptr) {
         return errors::wrap(std::move(err), "failed to create render pass");
     }
 
@@ -752,6 +671,12 @@ VkRenderPass
 PipelineStateVulkan::getRenderPass() const noexcept
 {
     return renderPass_;
+}
+
+const RenderPassDescVulkan&
+PipelineStateVulkan::getRenderPassDesc() const noexcept
+{
+    return renderPassDesc_;
 }
 
 VkPipelineLayout

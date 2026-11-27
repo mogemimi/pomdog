@@ -168,7 +168,7 @@ public:
         POMDOG_ASSERT(metalDevice != nullptr);
 
         // NOTE: Create graphics context
-        graphicsContext_ = std::make_shared<GraphicsContextMetal>(metalDevice);
+        graphicsContext_ = std::make_shared<GraphicsContextMetal>(metalDevice, presentationParameters);
         graphicsContext_->setMTKView(metalView_);
 
         // NOTE: Create graphics command queue

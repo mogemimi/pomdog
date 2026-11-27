@@ -300,7 +300,7 @@ void CommandListImmediate::drawIndexedInstanced(
     commands_.push_back(std::move(command));
 }
 
-void CommandListImmediate::beginRenderPass(RenderPass&& renderPass)
+void CommandListImmediate::beginRenderPass(RenderPass renderPass)
 {
     if (needToEndRenderPass_) {
         endRenderPass();
@@ -308,10 +308,6 @@ void CommandListImmediate::beginRenderPass(RenderPass&& renderPass)
 
     auto command = memory::placementNew<BeginRenderPassCommand>(allocator_);
     command->renderPass = std::move(renderPass);
-
-    if (command->renderPass.renderTargets.empty()) {
-        command->renderPass.renderTargets[0] = {nullptr, std::nullopt};
-    }
     commands_.push_back(std::move(command));
     needToEndRenderPass_ = true;
 

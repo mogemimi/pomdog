@@ -4,6 +4,7 @@
 
 #include "pomdog/basic/conditional_compilation.h"
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/backends/attachment_formats.h"
 #include "pomdog/gpu/gl4/blend_state_gl4.h"
 #include "pomdog/gpu/gl4/depth_stencil_state_gl4.h"
 #include "pomdog/gpu/gl4/opengl_prerequisites.h"
@@ -48,6 +49,7 @@ private:
     std::optional<ShaderProgramGL4> shaderProgram_ = std::nullopt;
     std::unique_ptr<InputLayoutGL4> inputLayout_;
     PrimitiveTopologyGL4 primitiveTopology_ = {};
+    AttachmentFormats attachmentFormats_ = {};
 
 public:
     PipelineStateGL4();
@@ -72,6 +74,10 @@ public:
     /// Returns the primitive topology as a GL enum.
     [[nodiscard]] PrimitiveTopologyGL4
     getPrimitiveTopology() const noexcept;
+
+    /// Returns the attachment formats that the pipeline renders to.
+    [[nodiscard]] const AttachmentFormats&
+    getAttachmentFormats() const noexcept;
 };
 
 } // namespace pomdog::gpu::detail::gl4

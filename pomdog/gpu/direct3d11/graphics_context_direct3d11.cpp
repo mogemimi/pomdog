@@ -4,6 +4,7 @@
 #include "pomdog/basic/conditional_compilation.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
+#include "pomdog/gpu/backends/surface_format_helper.h"
 #include "pomdog/gpu/direct3d11/buffer_direct3d11.h"
 #include "pomdog/gpu/direct3d11/depth_stencil_buffer_direct3d11.h"
 #include "pomdog/gpu/direct3d11/pipeline_state_direct3d11.h"
@@ -86,44 +87,27 @@ chooseMultiSampleSetting(
     }
 }
 
-void useBackBufferAsRenderTarget(
-    Microsoft::WRL::ComPtr<ID3D11DeviceContext3>& deferredContext,
-    std::vector<std::shared_ptr<RenderTarget2DDirect3D11>>& renderTargets,
-    const std::shared_ptr<RenderTarget2DDirect3D11>& backBuffer,
-    const std::shared_ptr<DepthStencilBufferDirect3D11>& depthStencilBuffer)
-{
-    POMDOG_ASSERT(deferredContext);
-    POMDOG_ASSERT(backBuffer);
-
-    renderTargets.clear();
-    renderTargets.push_back(backBuffer);
-
-    std::array<ID3D11RenderTargetView*, 1> renderTargetViews = {
-        backBuffer->getRenderTargetView()};
-
-    ID3D11DepthStencilView* depthStencilView = nullptr;
-    if (depthStencilBuffer != nullptr) {
-        depthStencilView = depthStencilBuffer->getDepthStencilView();
-    }
-
-    deferredContext->OMSetRenderTargets(
-        static_cast<UINT>(renderTargetViews.size()),
-        renderTargetViews.data(),
-        depthStencilView);
-}
-
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
 void checkUnbindingRenderTargetsError(
-    const std::vector<std::weak_ptr<Texture>>& renderTargets,
+    const std::vector<std::shared_ptr<RenderTarget2DDirect3D11>>& renderTargets,
     const std::vector<std::weak_ptr<Texture>>& textures)
 {
-    for (auto& renderTarget : renderTargets) {
-        for (auto& texture : textures) {
-            if (!renderTarget.expired() && !texture.expired()) {
-                POMDOG_ASSERT(renderTarget.lock() != texture.lock());
-            }
+    for (const auto& renderTarget : renderTargets) {
+        for (const auto& texture : textures) {
+            POMDOG_ASSERT(renderTarget != texture.lock());
         }
     }
+}
+
+void checkPipelineAttachmentFormats(
+    const PipelineStateDirect3D11* pipelineState,
+    const AttachmentFormats& renderPassFormats)
+{
+    POMDOG_ASSERT(pipelineState != nullptr);
+
+    // NOTE: Metal and Vulkan reject a pipeline whose attachment formats differ from
+    // the render pass. Direct3D 11 accepts it, so check here to keep code portable.
+    POMDOG_ASSERT(pipelineState->getAttachmentFormats() == renderPassFormats);
 }
 #endif
 
@@ -312,6 +296,12 @@ void GraphicsContextDirect3D11::executeCommandLists(
 
     pipelineState_ = nullptr;
     needToApplyPipelineState_ = true;
+    textureResourceViews_.fill(nullptr);
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    for (auto& texture : weakTextures_) {
+        texture.reset();
+    }
+#endif
 
     for (auto& commandList : commandLists) {
         POMDOG_ASSERT(commandList);
@@ -400,7 +390,8 @@ void GraphicsContextDirect3D11::draw(
 {
     POMDOG_ASSERT(deferredContext_);
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -414,7 +405,8 @@ void GraphicsContextDirect3D11::drawIndexed(
 {
     POMDOG_ASSERT(deferredContext_);
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -430,7 +422,8 @@ void GraphicsContextDirect3D11::drawInstanced(
 {
     POMDOG_ASSERT(deferredContext_);
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -450,7 +443,8 @@ void GraphicsContextDirect3D11::drawIndexedInstanced(
 {
     POMDOG_ASSERT(deferredContext_);
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -668,169 +662,141 @@ void GraphicsContextDirect3D11::setTexture(u32 index, const std::shared_ptr<gpu:
 void GraphicsContextDirect3D11::beginRenderPass(const RenderPass& renderPass)
 {
     POMDOG_ASSERT(deferredContext_);
-    POMDOG_ASSERT(!renderPass.renderTargets.empty());
-    POMDOG_ASSERT(renderPass.renderTargets.size() == 8);
+    const bool useBackBuffer = (renderPass.colorAttachments.front().texture == nullptr);
 
-    const bool useBackBuffer = (std::get<0>(renderPass.renderTargets.front()) == nullptr);
-
+    renderTargets_.clear();
     if (useBackBuffer) {
-        useBackBufferAsRenderTarget(deferredContext_, renderTargets_, backBuffer_, backBufferDepthStencil_);
+        POMDOG_ASSERT(backBuffer_);
+        renderTargets_.push_back(backBuffer_);
     }
     else {
-        auto& renderTargetsIn = renderPass.renderTargets;
-        POMDOG_ASSERT(!renderTargetsIn.empty());
-        POMDOG_ASSERT(renderTargetsIn.size() <= D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
-        POMDOG_ASSERT(renderTargetsIn.size() <= renderTargets_.capacity());
-
-        renderTargets_.clear();
-        std::array<ID3D11RenderTargetView*, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT> renderTargetViews;
-
-        POMDOG_ASSERT(renderTargetViews.size() <= D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
-        POMDOG_ASSERT(renderTargetViews.size() >= renderTargetsIn.size());
-
-        for (std::size_t i = 0; i < renderTargetsIn.size(); ++i) {
-            auto& renderTarget = std::get<0>(renderTargetsIn[i]);
-            if (renderTarget == nullptr) {
+        for (const auto& attachment : renderPass.colorAttachments) {
+            if (attachment.texture == nullptr) {
                 break;
             }
-            auto direct3d11RenderTarget = std::static_pointer_cast<RenderTarget2DDirect3D11>(renderTarget);
-            POMDOG_ASSERT(direct3d11RenderTarget != nullptr);
-            POMDOG_ASSERT(direct3d11RenderTarget == std::dynamic_pointer_cast<RenderTarget2DDirect3D11>(renderTarget));
+            auto renderTarget = std::static_pointer_cast<RenderTarget2DDirect3D11>(attachment.texture);
+            POMDOG_ASSERT(renderTarget == std::dynamic_pointer_cast<RenderTarget2DDirect3D11>(attachment.texture));
 
-            renderTargetViews[i] = direct3d11RenderTarget->getRenderTargetView();
-            renderTargets_.emplace_back(std::move(direct3d11RenderTarget));
-            POMDOG_ASSERT(renderTargetViews[i] != nullptr);
-            POMDOG_ASSERT(i <= renderTargets_.size());
-        }
-
-        ID3D11DepthStencilView* depthStencilView = nullptr;
-        if (const auto& p = renderPass.depthStencilBuffer; p != nullptr) {
-            auto nativeBuffer = std::static_pointer_cast<DepthStencilBufferDirect3D11>(p);
-            POMDOG_ASSERT(nativeBuffer != nullptr);
-            POMDOG_ASSERT(nativeBuffer == std::dynamic_pointer_cast<DepthStencilBufferDirect3D11>(p));
-            depthStencilView = nativeBuffer->getDepthStencilView();
-        }
-
-        deferredContext_->OMSetRenderTargets(
-            static_cast<UINT>(renderTargets_.size()),
-            renderTargetViews.data(),
-            depthStencilView);
-    }
-
-    if (renderPass.viewport) {
-        auto& viewportIn = *renderPass.viewport;
-        POMDOG_ASSERT(0 < viewportIn.width);
-        POMDOG_ASSERT(0 < viewportIn.height);
-        POMDOG_ASSERT(D3D11_VIEWPORT_BOUNDS_MAX >= viewportIn.topLeftX + viewportIn.width);
-        POMDOG_ASSERT(D3D11_VIEWPORT_BOUNDS_MAX >= viewportIn.topLeftY + viewportIn.height);
-
-        // NOTE: The MinDepth and MaxDepth must be between 0 and 1, respectively.
-        // Please see https://msdn.microsoft.com/en-us/library/windows/desktop/ff476260(v=vs.85).aspx
-        POMDOG_ASSERT((0.0f <= viewportIn.minDepth) && (viewportIn.minDepth <= 1.0f));
-        POMDOG_ASSERT((0.0f <= viewportIn.maxDepth) && (viewportIn.maxDepth <= 1.0f));
-
-        D3D11_VIEWPORT viewport;
-        viewport.Width = static_cast<FLOAT>(viewportIn.width);
-        viewport.Height = static_cast<FLOAT>(viewportIn.height);
-        viewport.MinDepth = viewportIn.minDepth;
-        viewport.MaxDepth = viewportIn.maxDepth;
-        viewport.TopLeftX = static_cast<FLOAT>(viewportIn.topLeftX);
-        viewport.TopLeftY = static_cast<FLOAT>(viewportIn.topLeftY);
-
-        POMDOG_ASSERT(deferredContext_);
-        deferredContext_->RSSetViewports(1, &viewport);
-    }
-    else if (useBackBuffer) {
-        POMDOG_ASSERT(!renderPass.viewport);
-
-        D3D11_VIEWPORT viewport;
-        viewport.Width = static_cast<FLOAT>(preferredBackBufferWidth_);
-        viewport.Height = static_cast<FLOAT>(preferredBackBufferHeight_);
-        viewport.MinDepth = 0.0f;
-        viewport.MaxDepth = 1.0f;
-        viewport.TopLeftX = 0.0f;
-        viewport.TopLeftY = 0.0f;
-
-        POMDOG_ASSERT(deferredContext_);
-        deferredContext_->RSSetViewports(1, &viewport);
-    }
-
-    if (renderPass.scissorRect) {
-        auto& scissorRectIn = *renderPass.scissorRect;
-
-        D3D11_RECT rect;
-        rect.left = scissorRectIn.minX();
-        rect.top = scissorRectIn.minY();
-        rect.right = scissorRectIn.maxX();
-        rect.bottom = scissorRectIn.maxY();
-
-        POMDOG_ASSERT(deferredContext_);
-        deferredContext_->RSSetScissorRects(1, &rect);
-    }
-    else if (useBackBuffer) {
-        POMDOG_ASSERT(!renderPass.scissorRect);
-
-        D3D11_RECT rect;
-        rect.left = 0;
-        rect.top = 0;
-        rect.right = preferredBackBufferWidth_;
-        rect.bottom = preferredBackBufferHeight_;
-
-        POMDOG_ASSERT(deferredContext_);
-        deferredContext_->RSSetScissorRects(1, &rect);
-    }
-
-    POMDOG_ASSERT(renderTargets_.size() <= renderPass.renderTargets.size());
-    for (std::size_t i = 0; i < renderTargets_.size(); ++i) {
-        auto& clearColor = std::get<1>(renderPass.renderTargets[i]);
-        if (clearColor) {
-            auto& renderTarget = renderTargets_[i];
-            POMDOG_ASSERT(renderTarget);
-
-            deferredContext_->ClearRenderTargetView(
-                renderTarget->getRenderTargetView(), clearColor->data());
-        }
-    }
-
-    {
-        FLOAT depth = 1.0f;
-        UINT8 stencil = 0;
-        UINT mask = 0;
-
-        if (renderPass.clearDepth) {
-            depth = *renderPass.clearDepth;
-            mask |= D3D11_CLEAR_DEPTH;
-        }
-        if (renderPass.clearStencil) {
-            stencil = *renderPass.clearStencil;
-            mask |= D3D11_CLEAR_STENCIL;
-            POMDOG_ASSERT(stencil >= 0);
-            POMDOG_ASSERT(stencil <= std::numeric_limits<UINT8>::max());
-        }
-
-        if (mask != 0) {
-            ID3D11DepthStencilView* depthStencilView = nullptr;
-            if (useBackBuffer) {
-                if (backBufferDepthStencil_ != nullptr) {
-                    depthStencilView = backBufferDepthStencil_->getDepthStencilView();
+            // NOTE: A previous pass may still have this render target bound as a shader resource.
+            const auto* shaderView = renderTarget->getShaderResourceView();
+            for (u32 slot = 0; slot < textureResourceViews_.size(); ++slot) {
+                if (textureResourceViews_[slot] == shaderView) {
+                    setTexture(slot);
                 }
             }
-            else if (const auto& p = renderPass.depthStencilBuffer; p != nullptr) {
-                auto nativeBuffer = std::static_pointer_cast<DepthStencilBufferDirect3D11>(p);
-                POMDOG_ASSERT(nativeBuffer != nullptr);
-                POMDOG_ASSERT(nativeBuffer == std::dynamic_pointer_cast<DepthStencilBufferDirect3D11>(p));
-                depthStencilView = nativeBuffer->getDepthStencilView();
-            }
+            renderTargets_.push_back(std::move(renderTarget));
+        }
+    }
 
-            if (depthStencilView != nullptr) {
-                deferredContext_->ClearDepthStencilView(depthStencilView, mask, depth, stencil);
-            }
+    std::shared_ptr<DepthStencilBufferDirect3D11> depthStencil;
+    if (const auto& attachment = renderPass.depthStencilAttachment; attachment.has_value()) {
+        POMDOG_ASSERT(useBackBuffer == (attachment->texture == nullptr));
+        if (attachment->texture == nullptr) {
+            depthStencil = backBufferDepthStencil_;
+        }
+        else {
+            depthStencil = std::static_pointer_cast<DepthStencilBufferDirect3D11>(attachment->texture);
+            POMDOG_ASSERT(depthStencil == std::dynamic_pointer_cast<DepthStencilBufferDirect3D11>(attachment->texture));
+        }
+    }
+
+    const auto bounds = renderTargets_.front()->getBounds();
+
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    renderPassFormats_ = {};
+    for (const auto& renderTarget : renderTargets_) {
+        POMDOG_ASSERT(renderTarget->getBounds() == bounds);
+        renderPassFormats_.colors[renderPassFormats_.colorCount] = renderTarget->getFormat();
+        ++renderPassFormats_.colorCount;
+    }
+    if (depthStencil != nullptr) {
+        POMDOG_ASSERT(depthStencil->getBounds() == bounds);
+        renderPassFormats_.depthStencil = depthStencil->getFormat();
+    }
+#endif
+
+    ID3D11DepthStencilView* depthStencilView = nullptr;
+    if (depthStencil != nullptr) {
+        depthStencilView = depthStencil->getDepthStencilView();
+    }
+
+    std::array<ID3D11RenderTargetView*, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT> renderTargetViews;
+    POMDOG_ASSERT(renderTargets_.size() <= renderTargetViews.size());
+    for (std::size_t index = 0; index < renderTargets_.size(); ++index) {
+        renderTargetViews[index] = renderTargets_[index]->getRenderTargetView();
+    }
+
+    deferredContext_->OMSetRenderTargets(
+        static_cast<UINT>(renderTargets_.size()),
+        renderTargetViews.data(),
+        depthStencilView);
+
+    // NOTE: Each pass starts with a viewport and scissor rectangle that cover the
+    // entire attachment unless the caller supplies them, as Metal and WebGPU do.
+    setViewport(renderPass.viewport.value_or(Viewport{bounds}));
+    setScissorRect(renderPass.scissorRect.value_or(bounds));
+
+    for (std::size_t index = 0; index < renderTargets_.size(); ++index) {
+        const auto& color = renderPass.colorAttachments[index];
+        auto* view = renderTargetViews[index];
+        if (color.loadOp == AttachmentLoadOp::Clear) {
+            deferredContext_->ClearRenderTargetView(view, color.clearValue.data());
+        }
+        else if (color.loadOp == AttachmentLoadOp::Discard) {
+            deferredContext_->DiscardView(view);
+        }
+        discardColor_[index] = (color.storeOp == AttachmentStoreOp::Discard);
+    }
+
+    discardDepthStencil_.Reset();
+    if (depthStencilView != nullptr) {
+        const auto& attachment = *renderPass.depthStencilAttachment;
+        const bool hasStencil = SurfaceFormatHelper::hasStencil(depthStencil->getFormat());
+        const bool loadDepth = (attachment.depthLoadOp == AttachmentLoadOp::Load);
+        const bool loadStencil = hasStencil && (attachment.stencilLoadOp == AttachmentLoadOp::Load);
+        const bool discardDepth = (attachment.depthLoadOp == AttachmentLoadOp::Discard);
+        const bool discardStencil = hasStencil && (attachment.stencilLoadOp == AttachmentLoadOp::Discard);
+
+        // NOTE: DiscardView affects the entire DSV. Apply it before clearing any aspect,
+        // and only when neither aspect needs its previous contents.
+        if ((discardDepth || discardStencil) && !loadDepth && !loadStencil) {
+            deferredContext_->DiscardView(depthStencilView);
+        }
+
+        UINT clearFlags = 0;
+        if (attachment.depthLoadOp == AttachmentLoadOp::Clear) {
+            clearFlags |= D3D11_CLEAR_DEPTH;
+        }
+        if (hasStencil && (attachment.stencilLoadOp == AttachmentLoadOp::Clear)) {
+            clearFlags |= D3D11_CLEAR_STENCIL;
+        }
+        if (clearFlags != 0) {
+            deferredContext_->ClearDepthStencilView(
+                depthStencilView,
+                clearFlags,
+                attachment.depthClearValue,
+                attachment.stencilClearValue);
+        }
+
+        if ((attachment.depthStoreOp == AttachmentStoreOp::Discard) &&
+            (!hasStencil || (attachment.stencilStoreOp == AttachmentStoreOp::Discard))) {
+            discardDepthStencil_ = depthStencilView;
         }
     }
 }
 
 void GraphicsContextDirect3D11::endRenderPass()
 {
+    for (std::size_t index = 0; index < renderTargets_.size(); ++index) {
+        if (discardColor_[index]) {
+            deferredContext_->DiscardView(renderTargets_[index]->getRenderTargetView());
+        }
+    }
+    if (discardDepthStencil_ != nullptr) {
+        deferredContext_->DiscardView(discardDepthStencil_.Get());
+        discardDepthStencil_.Reset();
+    }
+    renderTargets_.clear();
 }
 
 std::unique_ptr<Error>

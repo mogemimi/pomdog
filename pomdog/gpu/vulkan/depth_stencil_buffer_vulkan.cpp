@@ -41,12 +41,97 @@ toDepthStencilAspect(PixelFormat format) noexcept
     }
 }
 
+[[nodiscard]] VkImageAspectFlags
+toDepthStencilAspect(VkFormat format) noexcept
+{
+    switch (format) {
+    case VK_FORMAT_D16_UNORM_S8_UINT:
+    case VK_FORMAT_D24_UNORM_S8_UINT:
+    case VK_FORMAT_D32_SFLOAT_S8_UINT:
+        return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+    default:
+        return VK_IMAGE_ASPECT_DEPTH_BIT;
+    }
+}
+
+/// Moves a new image from the undefined layout to the depth-stencil attachment layout.
+[[nodiscard]] std::unique_ptr<Error>
+transitionToAttachmentLayout(
+    VkDevice device,
+    VkCommandPool commandPool,
+    VkQueue graphicsQueue,
+    VkImage image,
+    VkImageAspectFlags aspectMask) noexcept
+{
+    VkCommandBufferAllocateInfo allocInfo = {};
+    allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    allocInfo.commandPool = commandPool;
+    allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    allocInfo.commandBufferCount = 1;
+
+    VkCommandBuffer commandBuffer = nullptr;
+    if (auto result = vkAllocateCommandBuffers(device, &allocInfo, &commandBuffer); result != VK_SUCCESS) {
+        return errors::make("failed to allocate a command buffer for the depth stencil layout transition");
+    }
+
+    VkCommandBufferBeginInfo beginInfo = {};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+
+    VkImageMemoryBarrier barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.srcAccessMask = 0;
+    barrier.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange.aspectMask = aspectMask;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+
+    VkSubmitInfo submitInfo = {};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &commandBuffer;
+
+    std::unique_ptr<Error> err;
+    if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
+        err = errors::make("failed to begin the depth stencil layout transition");
+    }
+    else {
+        vkCmdPipelineBarrier(
+            commandBuffer,
+            VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+            VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+            0, 0, nullptr, 0, nullptr, 1, &barrier);
+
+        if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
+            err = errors::make("failed to record the depth stencil layout transition");
+        }
+        else if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS) {
+            err = errors::make("failed to submit the depth stencil layout transition");
+        }
+        else if (vkQueueWaitIdle(graphicsQueue) != VK_SUCCESS) {
+            err = errors::make("failed to wait for the depth stencil layout transition");
+        }
+    }
+
+    vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
+    return err;
+}
+
 } // namespace
 
 std::unique_ptr<Error>
 DepthStencilBufferVulkan::initialize(
     ::VkDevice deviceIn,
     ::VkPhysicalDevice physicalDevice,
+    ::VkCommandPool commandPool,
+    ::VkQueue graphicsQueue,
     i32 pixelWidth,
     i32 pixelHeight,
     PixelFormat depthStencilFormat,
@@ -131,6 +216,12 @@ DepthStencilBufferVulkan::initialize(
     result = vkCreateImageView(device_, &viewInfo, nullptr, &imageView_);
     if (result != VK_SUCCESS) {
         return errors::make("failed to create VkImageView for depth stencil buffer");
+    }
+
+    // NOTE: Render passes keep the image in the attachment layout between uses, so
+    // move it there now. The first pass can then load it like any later pass.
+    if (auto err = transitionToAttachmentLayout(device_, commandPool, graphicsQueue, image_, toDepthStencilAspect(vkFormat)); err != nullptr) {
+        return err;
     }
 
     return nullptr;

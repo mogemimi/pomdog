@@ -23,13 +23,7 @@ private:
     ::VkImage image_ = nullptr;
     ::VkDeviceMemory deviceMemory_ = nullptr;
     ::VkImageView imageView_ = nullptr;
-    ::VkImage depthImage_ = nullptr;
-    ::VkDeviceMemory depthMemory_ = nullptr;
-    ::VkImageView depthImageView_ = nullptr;
-    ::VkRenderPass clearRenderPass_ = nullptr;
-    ::VkRenderPass loadRenderPass_ = nullptr;
-    ::VkFramebuffer framebuffer_ = nullptr;
-    ::VkFormat depthFormat_ = VK_FORMAT_UNDEFINED;
+    ::VkImageView baseMipView_ = nullptr;
     i32 pixelWidth_ = 0;
     i32 pixelHeight_ = 0;
     i32 levelCount_ = 0;
@@ -46,8 +40,7 @@ public:
         i32 pixelHeight,
         i32 levelCount,
         PixelFormat format,
-        i32 multiSampleCount,
-        ::VkFormat depthFormat) noexcept;
+        i32 multiSampleCount) noexcept;
 
     ~RenderTarget2DVulkan() override;
 
@@ -82,17 +75,9 @@ public:
     [[nodiscard]] ::VkImageView
     getImageView() const noexcept;
 
-    /// Gets the render pass for clear operations.
-    [[nodiscard]] ::VkRenderPass
-    getClearRenderPass() const noexcept;
-
-    /// Gets the render pass for load operations.
-    [[nodiscard]] ::VkRenderPass
-    getLoadRenderPass() const noexcept;
-
-    /// Gets the framebuffer.
-    [[nodiscard]] ::VkFramebuffer
-    getFramebuffer() const noexcept;
+    /// Gets the single-mip view used as a framebuffer attachment.
+    [[nodiscard]] ::VkImageView
+    getAttachmentView() const noexcept;
 };
 
 } // namespace pomdog::gpu::detail::vulkan

@@ -20,4 +20,8 @@ namespace pomdog::gpu::detail::SurfaceFormatHelper {
 [[nodiscard]] i32
 toBytesPerBlock(PixelFormat format) noexcept;
 
+/// Returns whether the format includes a stencil aspect.
+[[nodiscard]] bool
+hasStencil(PixelFormat format) noexcept;
+
 } // namespace pomdog::gpu::detail::SurfaceFormatHelper

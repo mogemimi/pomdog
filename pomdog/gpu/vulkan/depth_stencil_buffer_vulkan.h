@@ -30,6 +30,8 @@ public:
     initialize(
         ::VkDevice device,
         ::VkPhysicalDevice physicalDevice,
+        ::VkCommandPool commandPool,
+        ::VkQueue graphicsQueue,
         i32 pixelWidth,
         i32 pixelHeight,
         PixelFormat depthStencilFormat,

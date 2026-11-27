@@ -64,6 +64,29 @@ toMTLClearColor(const Vector4& color) noexcept
         static_cast<double>(color.w));
 }
 
+[[nodiscard]] MTLLoadAction
+toMTLLoadAction(AttachmentLoadOp operation) noexcept
+{
+    switch (operation) {
+    case AttachmentLoadOp::Load:
+        return MTLLoadActionLoad;
+    case AttachmentLoadOp::Clear:
+        return MTLLoadActionClear;
+    case AttachmentLoadOp::Discard:
+        return MTLLoadActionDontCare;
+    }
+    POMDOG_UNREACHABLE("Unsupported attachment load operation");
+}
+
+[[nodiscard]] MTLStoreAction
+toMTLStoreAction(AttachmentStoreOp operation) noexcept
+{
+    if (operation == AttachmentStoreOp::Discard) {
+        return MTLStoreActionDontCare;
+    }
+    return MTLStoreActionStore;
+}
+
 void setViewportImpl(
     id<MTLRenderCommandEncoder> commandEncoder, const Viewport& viewportIn)
 {
@@ -118,9 +141,16 @@ void checkUnbindingRenderTargetsError(
 
 } // namespace
 
-GraphicsContextMetal::GraphicsContextMetal(id<MTLDevice> nativeDevice)
+GraphicsContextMetal::GraphicsContextMetal(
+    id<MTLDevice> nativeDevice,
+    [[maybe_unused]] const PresentationParameters& presentationParameters)
 {
     POMDOG_ASSERT(nativeDevice != nullptr);
+
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    backBufferFormat_ = presentationParameters.backBufferFormat;
+    backBufferDepthFormat_ = presentationParameters.depthStencilFormat;
+#endif
 
     // NOTE: The max number of command buffers in flight.
     //       Pomdog's metal renderer uses triple buffering.
@@ -361,6 +391,12 @@ void GraphicsContextMetal::setPipelineState(const std::shared_ptr<PipelineState>
 
     primitiveType_ = nativePipelineState->getPrimitiveType();
 
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    // NOTE: Metal rejects a pipeline whose attachment formats differ from the render
+    // pass, but reports it only while Metal API validation is enabled.
+    POMDOG_ASSERT(nativePipelineState->getAttachmentFormats() == renderPassFormats_);
+#endif
+
     POMDOG_ASSERT(commandEncoder_ != nullptr);
     nativePipelineState->apply(commandEncoder_);
 }
@@ -460,112 +496,101 @@ void GraphicsContextMetal::setTexture(u32 index, const std::shared_ptr<gpu::Text
 
 void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
 {
-    POMDOG_ASSERT(!renderPass.renderTargets.empty());
-    POMDOG_ASSERT(renderPass.renderTargets.size() <= 8);
-
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
     weakRenderTargets_.clear();
-    for (auto& renderTarget : renderPass.renderTargets) {
-        weakRenderTargets_.push_back(std::get<0>(renderTarget));
+    for (const auto& attachment : renderPass.colorAttachments) {
+        weakRenderTargets_.push_back(attachment.texture);
     }
+    renderPassFormats_ = {};
 #endif
 
     MTLRenderPassDescriptor* renderPassDescriptor = [[MTLRenderPassDescriptor alloc] init];
     POMDOG_ASSERT(renderPassDescriptor != nullptr);
 
-    const bool useBackBuffer = (std::get<0>(renderPass.renderTargets.front()) == nullptr);
+    const auto& firstColor = renderPass.colorAttachments.front();
+    const bool useBackBuffer = (firstColor.texture == nullptr);
 
-    const auto setClearColor = [&](int index, const std::optional<Vector4>& clearColor) {
-        if (clearColor) {
-            renderPassDescriptor.colorAttachments[index].loadAction = MTLLoadActionClear;
-            renderPassDescriptor.colorAttachments[index].clearColor = toMTLClearColor(*clearColor);
-        }
-        else {
-            // NOTE: A render pass without a clear color keeps the contents of the
-            // render target, as the other backends do. MTLLoadActionDontCare leaves
-            // them undefined, and the tile memory of Apple GPUs starts without them,
-            // so a pass that draws over an earlier pass would erase its result.
-            renderPassDescriptor.colorAttachments[index].loadAction = MTLLoadActionLoad;
-        }
-        renderPassDescriptor.colorAttachments[index].storeAction = MTLStoreActionStore;
+    const auto setColorAttachment = [&](NSUInteger index, id<MTLTexture> texture, const ColorAttachment& attachment) {
+        auto* nativeAttachment = renderPassDescriptor.colorAttachments[index];
+        nativeAttachment.texture = texture;
+        nativeAttachment.loadAction = toMTLLoadAction(attachment.loadOp);
+        nativeAttachment.storeAction = toMTLStoreAction(attachment.storeOp);
+        nativeAttachment.clearColor = toMTLClearColor(attachment.clearValue);
     };
 
     if (useBackBuffer) {
-        auto& renderTargetView = renderPass.renderTargets.front();
-        auto& clearColor = std::get<1>(renderTargetView);
-        POMDOG_ASSERT(std::get<0>(renderTargetView) == nullptr);
-
-        constexpr int renderTargetIndex = 0;
-        renderPassDescriptor.colorAttachments[renderTargetIndex].texture = targetView_.currentDrawable.texture;
-        setClearColor(renderTargetIndex, clearColor);
+        setColorAttachment(0, targetView_.currentDrawable.texture, firstColor);
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+        renderPassFormats_.colors[0] = backBufferFormat_;
+        renderPassFormats_.colorCount = 1;
+#endif
     }
     else {
-        int renderTargetIndex = 0;
-        for (const auto& renderTargetView : renderPass.renderTargets) {
-            auto& renderTarget = std::get<0>(renderTargetView);
-            auto& clearColor = std::get<1>(renderTargetView);
-
-            if (renderTarget == nullptr) {
+        NSUInteger index = 0;
+        for (const auto& attachment : renderPass.colorAttachments) {
+            if (attachment.texture == nullptr) {
                 break;
             }
-            const auto renderTargetMetal = static_down_cast<RenderTarget2DMetal>(renderTarget.get());
+            const auto renderTargetMetal = static_down_cast<RenderTarget2DMetal>(attachment.texture.get());
             POMDOG_ASSERT(renderTargetMetal != nullptr);
-
-            renderPassDescriptor.colorAttachments[renderTargetIndex].texture = renderTargetMetal->getTexture();
-
-            setClearColor(renderTargetIndex, clearColor);
-            ++renderTargetIndex;
+            setColorAttachment(index, renderTargetMetal->getTexture(), attachment);
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+            POMDOG_ASSERT(attachment.texture->getWidth() == firstColor.texture->getWidth());
+            POMDOG_ASSERT(attachment.texture->getHeight() == firstColor.texture->getHeight());
+            renderPassFormats_.colors[index] = renderTargetMetal->getFormat();
+            ++renderPassFormats_.colorCount;
+#endif
+            ++index;
         }
     }
 
-    if (renderPass.depthStencilBuffer == nullptr) {
-        renderPassDescriptor.depthAttachment.texture = targetView_.currentRenderPassDescriptor.depthAttachment.texture;
-        renderPassDescriptor.stencilAttachment.texture = targetView_.currentRenderPassDescriptor.stencilAttachment.texture;
-    }
-    else {
-        const auto depthStencilBuffer = static_down_cast<DepthStencilBufferMetal>(renderPass.depthStencilBuffer.get());
-        POMDOG_ASSERT(depthStencilBuffer != nullptr);
+    if (const auto& attachment = renderPass.depthStencilAttachment; attachment.has_value()) {
+        POMDOG_ASSERT(useBackBuffer == (attachment->texture == nullptr));
+        auto* depthAttachment = renderPassDescriptor.depthAttachment;
+        auto* stencilAttachment = renderPassDescriptor.stencilAttachment;
 
-        renderPassDescriptor.depthAttachment.texture = depthStencilBuffer->getTexture();
+        if (attachment->texture == nullptr) {
+            auto* backBufferPass = targetView_.currentRenderPassDescriptor;
+            depthAttachment.texture = backBufferPass.depthAttachment.texture;
+            stencilAttachment.texture = backBufferPass.stencilAttachment.texture;
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+            renderPassFormats_.depthStencil = backBufferDepthFormat_;
+#endif
+        }
+        else {
+            const auto depthStencilBuffer = static_down_cast<DepthStencilBufferMetal>(attachment->texture.get());
+            POMDOG_ASSERT(depthStencilBuffer != nullptr);
+            const auto texture = depthStencilBuffer->getTexture();
+            depthAttachment.texture = texture;
 
-        const bool isStencilRenderable = [&]() -> bool {
-            switch ([depthStencilBuffer->getTexture() pixelFormat]) {
+            switch (texture.pixelFormat) {
             case MTLPixelFormatStencil8:
             case MTLPixelFormatX24_Stencil8:
             case MTLPixelFormatX32_Stencil8:
             case MTLPixelFormatDepth24Unorm_Stencil8:
             case MTLPixelFormatDepth32Float_Stencil8:
-                return true;
+                stencilAttachment.texture = texture;
+                break;
             default:
                 break;
             }
-            return false;
-        }();
-
-        if (isStencilRenderable) {
-            renderPassDescriptor.stencilAttachment.texture = depthStencilBuffer->getTexture();
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+            POMDOG_ASSERT(depthStencilBuffer->getWidth() == firstColor.texture->getWidth());
+            POMDOG_ASSERT(depthStencilBuffer->getHeight() == firstColor.texture->getHeight());
+            renderPassFormats_.depthStencil = depthStencilBuffer->getFormat();
+#endif
         }
-        else {
-            renderPassDescriptor.stencilAttachment.texture = nullptr;
+
+        if (depthAttachment.texture != nullptr) {
+            depthAttachment.loadAction = toMTLLoadAction(attachment->depthLoadOp);
+            depthAttachment.storeAction = toMTLStoreAction(attachment->depthStoreOp);
+            depthAttachment.clearDepth = static_cast<double>(attachment->depthClearValue);
         }
-    }
-
-    if (renderPassDescriptor.depthAttachment.texture != nullptr) {
-        renderPassDescriptor.depthAttachment.loadAction = MTLLoadActionLoad;
-        renderPassDescriptor.depthAttachment.storeAction = MTLStoreActionStore;
-    }
-    if (renderPassDescriptor.stencilAttachment.texture != nullptr) {
-        renderPassDescriptor.stencilAttachment.loadAction = MTLLoadActionLoad;
-        renderPassDescriptor.stencilAttachment.storeAction = MTLStoreActionStore;
-    }
-
-    if (renderPass.clearDepth) {
-        renderPassDescriptor.depthAttachment.loadAction = MTLLoadActionClear;
-        renderPassDescriptor.depthAttachment.clearDepth = static_cast<double>(*renderPass.clearDepth);
-    }
-    if (renderPass.clearStencil) {
-        renderPassDescriptor.stencilAttachment.loadAction = MTLLoadActionClear;
-        renderPassDescriptor.stencilAttachment.clearStencil = *renderPass.clearStencil;
+        if (stencilAttachment.texture != nullptr) {
+            stencilAttachment.loadAction = toMTLLoadAction(attachment->stencilLoadOp);
+            stencilAttachment.storeAction = toMTLStoreAction(attachment->stencilStoreOp);
+            stencilAttachment.clearStencil = attachment->stencilClearValue;
+        }
     }
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
@@ -578,6 +603,8 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
 
     [commandEncoder_ setFrontFacingWinding:MTLWindingClockwise];
 
+    // NOTE: A new encoder starts with a viewport and scissor rectangle that cover
+    // the entire attachment, which is the default for a pass without them.
     if (renderPass.viewport) {
         setViewportImpl(commandEncoder_, *renderPass.viewport);
     }

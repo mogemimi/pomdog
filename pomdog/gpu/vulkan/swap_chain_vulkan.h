@@ -11,6 +11,7 @@
 #include "pomdog/utility/errors.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
+#include <array>
 #include <memory>
 #include <vector>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
@@ -24,8 +25,6 @@ private:
     ::VkInstance instance_ = nullptr;
     ::VkSurfaceKHR surface_ = nullptr;
     ::VkSwapchainKHR swapChain_ = nullptr;
-    ::VkRenderPass renderPass_ = nullptr;
-    ::VkRenderPass loadRenderPass_ = nullptr;
 
     // Depth buffer resources
     ::VkImage depthImage_ = nullptr;
@@ -35,8 +34,8 @@ private:
 
     std::vector<::VkImage> images_;
     std::vector<::VkImageView> imageViews_;
-    std::vector<::VkFramebuffer> framebuffers_;
-    std::vector<::VkSemaphore> imageAvailableSemaphores_;
+    std::vector<std::array<::VkFramebuffer, 2>> framebuffers_;
+    ::VkSemaphore imageAvailableSemaphore_ = nullptr;
     std::vector<::VkSemaphore> renderFinishedSemaphores_;
     std::vector<bool> imageInitialized_;
 
@@ -45,8 +44,9 @@ private:
     gpu::PixelFormat depthStencilFormat_ = gpu::PixelFormat::Invalid;
     u32 graphicsQueueFamilyIndex_ = 0;
     u32 currentImageIndex_ = 0;
-    u32 frameIndex_ = 0;
     bool imageAcquired_ = false;
+    bool depthInitialized_ = false;
+    bool renderingSubmitted_ = false;
     bool outOfDate_ = false;
     std::unique_ptr<Error> fatalError_;
 
@@ -80,30 +80,27 @@ public:
     [[nodiscard]] ::VkResult
     acquireNextImage();
 
-    /// Gets the render pass for the swap chain (clear variant).
-    [[nodiscard]] ::VkRenderPass
-    getRenderPass() const noexcept;
+    /// Returns whether the current image has been transitioned for presentation.
+    [[nodiscard]] bool
+    isCurrentImageInitialized() const noexcept;
 
-    /// Gets the clear render pass for the swap chain.
-    [[nodiscard]] ::VkRenderPass
-    getClearRenderPass() const noexcept;
+    /// Marks the acquired image as having a recorded pass that ends in the presentation layout.
+    void markCurrentImageInitialized() noexcept;
 
-    /// Gets the load render pass for the swap chain (preserves previous contents).
-    [[nodiscard]] ::VkRenderPass
-    getLoadRenderPass() const noexcept;
+    /// Returns whether the depth-stencil image has left its initial undefined layout.
+    [[nodiscard]] bool
+    isDepthInitialized() const noexcept;
 
-    /// Selects the appropriate render pass for the current image.
-    /// Forces CLEAR pass on first use of each image to avoid layout errors.
-    [[nodiscard]] ::VkRenderPass
-    selectRenderPass(bool hasClearColor) noexcept;
+    /// Marks the depth-stencil image as having a recorded pass that ends in the attachment layout.
+    void markDepthInitialized() noexcept;
 
-    /// Gets the framebuffer for the currently acquired image.
-    [[nodiscard]] ::VkFramebuffer
-    getCurrentFramebuffer() const noexcept;
+    /// Gets or creates a compatible framebuffer for the current image and depth mode.
+    [[nodiscard]] ::VkResult
+    getCurrentFramebuffer(::VkRenderPass renderPass, bool useDepthStencil, ::VkFramebuffer& framebuffer) noexcept;
 
-    /// Gets the semaphore signaled when image is available.
+    /// Gets the semaphore for the first or a subsequent submission to this image.
     [[nodiscard]] ::VkSemaphore
-    getImageAvailableSemaphore() const noexcept;
+    getRenderWaitSemaphore() const noexcept;
 
     /// Gets the semaphore signaled when rendering is finished.
     [[nodiscard]] ::VkSemaphore
@@ -125,9 +122,17 @@ public:
     [[nodiscard]] ::VkFormat
     getSurfaceFormat() const noexcept;
 
-    /// Returns true if an image has been acquired for this frame.
+    /// Gets the depth and stencil format, if present.
+    [[nodiscard]] ::VkFormat
+    getDepthFormat() const noexcept;
+
+    /// Returns whether rendering to the acquired image has been submitted.
     [[nodiscard]] bool
-    isImageAcquired() const noexcept;
+    isRenderingSubmitted() const noexcept;
+
+    /// Records a successful rendering submission to the acquired image.
+    /// Enables presentation and makes further submissions wait on the render-finished semaphore.
+    void markRenderingSubmitted() noexcept;
 
     /// Returns true when the swap chain no longer matches the surface and must
     /// be recreated before the next frame is rendered.
@@ -175,12 +180,6 @@ private:
 
     [[nodiscard]] std::unique_ptr<Error>
     createImageViews();
-
-    [[nodiscard]] std::unique_ptr<Error>
-    createRenderPass();
-
-    [[nodiscard]] std::unique_ptr<Error>
-    createFramebuffers();
 
     [[nodiscard]] std::unique_ptr<Error>
     createDepthResources();

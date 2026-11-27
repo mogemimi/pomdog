@@ -76,9 +76,9 @@ public:
         u32 startIndexLocation,
         u32 startInstanceLocation) = 0;
 
-    /// Begins a new render pass.
+    /// Begins a new render pass with the specified attachments.
     virtual void
-    beginRenderPass(RenderPass&& renderPass) = 0;
+    beginRenderPass(RenderPass renderPass) = 0;
 
     /// Ends the current render pass.
     virtual void

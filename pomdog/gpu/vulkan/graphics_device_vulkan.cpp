@@ -754,11 +754,6 @@ GraphicsDeviceVulkanImpl::createRenderTarget2D(
 
     auto renderTarget = std::make_shared<RenderTarget2DVulkan>();
 
-    // NOTE: Resolve the depth format so RT render passes match pipeline render passes
-    const auto depthFormat = (presentationParams_.depthStencilFormat != PixelFormat::Invalid)
-                                 ? chooseDepthStencilFormat(physicalDevice_, presentationParams_.depthStencilFormat)
-                                 : VK_FORMAT_UNDEFINED;
-
     if (auto err = renderTarget->initialize(
             device_,
             physicalDevice_,
@@ -768,8 +763,7 @@ GraphicsDeviceVulkanImpl::createRenderTarget2D(
             height,
             levelCount,
             format,
-            multiSampleCount,
-            depthFormat);
+            multiSampleCount);
         err != nullptr) {
         return std::make_tuple(nullptr, errors::wrap(std::move(err), "failed to initialize RenderTarget2DVulkan"));
     }
@@ -795,6 +789,8 @@ GraphicsDeviceVulkanImpl::createDepthStencilBuffer(
     if (auto err = depthStencilBuffer->initialize(
             device_,
             physicalDevice_,
+            commandPool_,
+            graphicsQueue_,
             width,
             height,
             depthStencilFormat,
@@ -884,6 +880,8 @@ GraphicsDeviceVulkanImpl::createTexture(const TextureDesc& desc) noexcept
         if (auto err = depthStencilBuffer->initialize(
                 device_,
                 physicalDevice_,
+                commandPool_,
+                graphicsQueue_,
                 desc.width,
                 desc.height,
                 desc.format,
@@ -900,10 +898,6 @@ GraphicsDeviceVulkanImpl::createTexture(const TextureDesc& desc) noexcept
 
         auto renderTarget = std::make_shared<RenderTarget2DVulkan>();
 
-        const auto depthFormat = (presentationParams_.depthStencilFormat != PixelFormat::Invalid)
-                                     ? chooseDepthStencilFormat(physicalDevice_, presentationParams_.depthStencilFormat)
-                                     : VK_FORMAT_UNDEFINED;
-
         if (auto err = renderTarget->initialize(
                 device_,
                 physicalDevice_,
@@ -913,8 +907,7 @@ GraphicsDeviceVulkanImpl::createTexture(const TextureDesc& desc) noexcept
                 desc.height,
                 desc.mipLevels,
                 desc.format,
-                multiSampleCount,
-                depthFormat);
+                multiSampleCount);
             err != nullptr) {
             return std::make_tuple(nullptr, errors::wrap(std::move(err), "failed to initialize RenderTarget2DVulkan"));
         }

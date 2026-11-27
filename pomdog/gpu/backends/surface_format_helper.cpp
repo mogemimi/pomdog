@@ -45,4 +45,10 @@ toBytesPerBlock(PixelFormat format) noexcept
     POMDOG_UNREACHABLE("Unsupported surface format");
 }
 
+bool hasStencil(PixelFormat format) noexcept
+{
+    return (format == PixelFormat::Depth24Stencil8) ||
+           (format == PixelFormat::Depth32_Float_Stencil8_Uint);
+}
+
 } // namespace pomdog::gpu::detail::SurfaceFormatHelper

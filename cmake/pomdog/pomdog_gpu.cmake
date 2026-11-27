@@ -108,6 +108,8 @@ target_sources(pomdog_gpu PRIVATE
     ${POMDOG_SRC_DIR}/gpu/viewport.h
 
     # NOTE: gpu/backends
+    ${POMDOG_SRC_DIR}/gpu/backends/attachment_formats.cpp
+    ${POMDOG_SRC_DIR}/gpu/backends/attachment_formats.h
     ${POMDOG_SRC_DIR}/gpu/backends/buffer_helper.cpp
     ${POMDOG_SRC_DIR}/gpu/backends/buffer_helper.h
     ${POMDOG_SRC_DIR}/gpu/backends/command_list_immediate.cpp
@@ -240,6 +242,8 @@ target_sources(pomdog_gpu PRIVATE
         ${POMDOG_SRC_DIR}/gpu/vulkan/pipeline_state_vulkan.cpp
         ${POMDOG_SRC_DIR}/gpu/vulkan/pipeline_state_vulkan.h
         ${POMDOG_SRC_DIR}/gpu/vulkan/prerequisites_vulkan.h
+        ${POMDOG_SRC_DIR}/gpu/vulkan/render_pass_vulkan.cpp
+        ${POMDOG_SRC_DIR}/gpu/vulkan/render_pass_vulkan.h
         ${POMDOG_SRC_DIR}/gpu/vulkan/render_target2d_vulkan.cpp
         ${POMDOG_SRC_DIR}/gpu/vulkan/render_target2d_vulkan.h
         ${POMDOG_SRC_DIR}/gpu/vulkan/sampler_state_vulkan.cpp

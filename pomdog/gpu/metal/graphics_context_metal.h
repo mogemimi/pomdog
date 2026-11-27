@@ -3,7 +3,9 @@
 #pragma once
 
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/backends/attachment_formats.h"
 #include "pomdog/gpu/backends/graphics_context.h"
+#include "pomdog/gpu/pixel_format.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #import <Metal/Metal.h>
@@ -14,6 +16,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
 namespace pomdog::gpu {
 class Texture;
+struct PresentationParameters;
 } // namespace pomdog::gpu
 
 namespace pomdog::gpu::detail {
@@ -28,6 +31,9 @@ private:
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
     std::vector<std::weak_ptr<Texture>> weakTextures_;
     std::vector<std::weak_ptr<Texture>> weakRenderTargets_;
+    AttachmentFormats renderPassFormats_;
+    PixelFormat backBufferFormat_ = PixelFormat::Invalid;
+    PixelFormat backBufferDepthFormat_ = PixelFormat::Invalid;
 #endif
     dispatch_semaphore_t inflightSemaphore_ = nullptr;
     id<MTLCommandQueue> commandQueue_ = nullptr;
@@ -42,7 +48,10 @@ private:
 public:
     GraphicsContextMetal() = delete;
 
-    explicit GraphicsContextMetal(id<MTLDevice> nativeDevice);
+    /// Creates a context that renders to the back buffer described by presentationParameters.
+    GraphicsContextMetal(
+        id<MTLDevice> nativeDevice,
+        const PresentationParameters& presentationParameters);
 
     ~GraphicsContextMetal() override;
 

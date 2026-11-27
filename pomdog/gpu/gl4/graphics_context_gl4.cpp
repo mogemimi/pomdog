@@ -8,6 +8,7 @@
 #include "pomdog/gpu/backends/buffer_helper.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
+#include "pomdog/gpu/backends/surface_format_helper.h"
 #include "pomdog/gpu/gl4/buffer_gl4.h"
 #include "pomdog/gpu/gl4/depth_stencil_buffer_gl4.h"
 #include "pomdog/gpu/gl4/error_checker.h"
@@ -38,6 +39,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <array>
 #include <cmath>
 #include <limits>
+#include <span>
 #include <utility>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
@@ -303,6 +305,19 @@ void setDepthStencilBuffer(
     depthStencilBuffer->bindToFramebuffer(frameBuffer.value);
 }
 
+void invalidateAttachments([[maybe_unused]] std::span<const GLenum> attachments)
+{
+#if defined(POMDOG_PLATFORM_EMSCRIPTEN) || defined(POMDOG_PLATFORM_APPLE_IOS)
+    if (!attachments.empty()) {
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, static_cast<GLsizei>(attachments.size()), attachments.data());
+    }
+#elif defined(POMDOG_PLATFORM_WIN32) || defined(POMDOG_PLATFORM_LINUX)
+    if (!attachments.empty() && (glInvalidateFramebuffer != nullptr)) {
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, static_cast<GLsizei>(attachments.size()), attachments.data());
+    }
+#endif
+}
+
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
 void checkUnbindingRenderTargetsError(
     const std::vector<std::weak_ptr<Texture>>& renderTargets,
@@ -315,6 +330,17 @@ void checkUnbindingRenderTargetsError(
             }
         }
     }
+}
+
+void checkPipelineAttachmentFormats(
+    const PipelineStateGL4* pipelineState,
+    const AttachmentFormats& renderPassFormats)
+{
+    POMDOG_ASSERT(pipelineState != nullptr);
+
+    // NOTE: Metal and Vulkan reject a pipeline whose attachment formats differ from
+    // the render pass. OpenGL accepts it, so check here to keep code portable.
+    POMDOG_ASSERT(pipelineState->getAttachmentFormats() == renderPassFormats);
 }
 #endif
 
@@ -358,6 +384,23 @@ GraphicsContextGL4::initialize(
 
     frameBuffer_ = createFrameBuffer();
     primitiveTopology_ = GL_TRIANGLES;
+
+    if (nativeContext_->usesOffscreenBackBuffer()) {
+        backBufferColorAttachment_ = GL_COLOR_ATTACHMENT0;
+        backBufferDepthAttachment_ = GL_DEPTH_ATTACHMENT;
+        backBufferStencilAttachment_ = GL_STENCIL_ATTACHMENT;
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    GLint depthType = GL_NONE;
+    GLint stencilType = GL_NONE;
+    glGetFramebufferAttachmentParameteriv(
+        GL_FRAMEBUFFER, backBufferDepthAttachment_, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &depthType);
+    glGetFramebufferAttachmentParameteriv(
+        GL_FRAMEBUFFER, backBufferStencilAttachment_, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &stencilType);
+    POMDOG_CHECK_ERROR_GL4(errorReporter_, "glGetFramebufferAttachmentParameteriv");
+    backBufferHasDepth_ = (depthType != GL_NONE);
+    backBufferHasStencil_ = (stencilType != GL_NONE);
 
     // NOTE: Set default values for graphics context
     setBlendFactor(Vector4{1.0f, 1.0f, 1.0f, 1.0f});
@@ -431,6 +474,10 @@ void GraphicsContextGL4::applyPipelineState()
         // Use shader program:
         POMDOG_ASSERT(pipelineState_);
         pipelineState_->applyShaders();
+        if (!depthStencilEnabled_) {
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_STENCIL_TEST);
+        }
 
         needToApplyPipelineState_ = false;
     }
@@ -470,6 +517,7 @@ void GraphicsContextGL4::draw(
 {
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -493,6 +541,7 @@ void GraphicsContextGL4::drawIndexed(
 {
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -526,6 +575,7 @@ void GraphicsContextGL4::drawInstanced(
 {
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -568,6 +618,7 @@ void GraphicsContextGL4::drawIndexedInstanced(
 {
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
     applyPipelineState();
@@ -794,173 +845,181 @@ void GraphicsContextGL4::setTexture(u32 index, const std::shared_ptr<gpu::Textur
 
 void GraphicsContextGL4::beginRenderPass(const RenderPass& renderPass)
 {
-    POMDOG_ASSERT(!renderPass.renderTargets.empty());
-    POMDOG_ASSERT(renderPass.renderTargets.size() == 8);
-
-    POMDOG_ASSERT(renderTargets_.size() >= 1);
     POMDOG_ASSERT(renderTargets_.front() == nullptr);
 
-    const bool useBackBuffer = (std::get<0>(renderPass.renderTargets.front()) == nullptr);
+    const bool useBackBuffer = (renderPass.colorAttachments.front().texture == nullptr);
+    const auto& depthStencilAttachment = renderPass.depthStencilAttachment;
+    const bool useDepthStencil = depthStencilAttachment.has_value();
+    POMDOG_ASSERT(!useDepthStencil || (useBackBuffer == (depthStencilAttachment->texture == nullptr)));
 
-    if (useBackBuffer) {
-        // NOTE: Bind default framebuffer
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        POMDOG_CHECK_ERROR_GL4(errorReporter_, "glBindFramebuffer");
-    }
-    else {
-        // NOTE: Bind framebuffer
-        glBindFramebuffer(GL_FRAMEBUFFER, frameBuffer_->value);
-        POMDOG_CHECK_ERROR_GL4(errorReporter_, "glBindFramebuffer");
-    }
-
-    if (renderPass.viewport) {
-        gl4::setViewportImpl(*renderPass.viewport, graphicsDevice_, useBackBuffer);
-    }
-    if (renderPass.scissorRect) {
-        setScissorRectangle(*renderPass.scissorRect, graphicsDevice_, useBackBuffer);
+    // NOTE: The default framebuffer keeps its depth and stencil storage, so a pass
+    // without a depth-stencil attachment disables the tests instead.
+    if (depthStencilEnabled_ != useDepthStencil) {
+        depthStencilEnabled_ = useDepthStencil;
+        needToApplyPipelineState_ = true;
     }
 
-    {
-        if (!useBackBuffer) {
-            // NOTE: Set depth stencil buffer.
-            setDepthStencilBuffer(*frameBuffer_, renderPass.depthStencilBuffer);
-        }
-
-        GLbitfield clearMask = 0;
-        if (renderPass.clearDepth) {
-            // NOTE: glDepthMask() must be enabled to clear the depth buffer.
-            glDepthMask(GL_TRUE);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glDepthMask");
-
-            clearMask |= GL_DEPTH_BUFFER_BIT;
-            auto clamped = std::min(std::max(*renderPass.clearDepth, 0.0f), 1.0f);
-            glClearDepthf(clamped);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glClearDepthf");
-        }
-        if (renderPass.clearStencil) {
-            // NOTE: glStencilMask() must be enabled to clear the stencil buffer.
-            glStencilMask(GL_TRUE);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glStencilMask");
-
-            clearMask |= GL_STENCIL_BUFFER_BIT;
-            glClearStencil(*renderPass.clearStencil);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glClearStencil");
-        }
-
-        if ((clearMask != 0) && !useBackBuffer) {
-            auto& view = renderPass.renderTargets[0];
-            auto& renderTarget = std::get<0>(view);
-            POMDOG_ASSERT(renderTarget != nullptr);
-
-            const auto renderTargetGL4 = static_down_cast<RenderTarget2DGL4>(renderTarget.get());
-            POMDOG_ASSERT(renderTargetGL4 != nullptr);
-
-            renderTargetGL4->bindToFramebuffer(frameBuffer_->value, toColorAttachment(0));
-
-            std::array<GLenum, 1> attachments = {toColorAttachment(0)};
-            validateFrameBuffer(*frameBuffer_, attachments.data(), static_cast<GLsizei>(attachments.size()));
-        }
-
-        if (clearMask != 0) {
-            // NOTE: Clear depth stencil buffer.
-            glClear(clearMask);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glClear");
-        }
-    }
-
-    if (useBackBuffer) {
-        auto& view = renderPass.renderTargets[0];
-        auto& clearColor = std::get<1>(view);
-
-        if (clearColor != std::nullopt) {
-            glClearColor(clearColor->x, clearColor->y, clearColor->z, clearColor->w);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glClearColor");
-
-            constexpr GLbitfield clearMask = GL_COLOR_BUFFER_BIT;
-            glClear(clearMask);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glClear");
-        }
-    }
-    else {
-        for (const auto& view : renderPass.renderTargets) {
-            auto& renderTarget = std::get<0>(view);
-            auto& clearColor = std::get<1>(view);
-
-            if (renderTarget == nullptr) {
-                break;
-            }
-            if (clearColor == std::nullopt) {
-                continue;
-            }
-
-            const auto renderTargetGL4 = static_down_cast<RenderTarget2DGL4>(renderTarget.get());
-            POMDOG_ASSERT(renderTargetGL4 != nullptr);
-
-            renderTargetGL4->bindToFramebuffer(frameBuffer_->value, toColorAttachment(0));
-
-            std::array<GLenum, 1> attachments = {toColorAttachment(0)};
-            validateFrameBuffer(*frameBuffer_, attachments.data(), static_cast<GLsizei>(attachments.size()));
-
-            glClearColor(clearColor->x, clearColor->y, clearColor->z, clearColor->w);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glClearColor");
-
-            constexpr GLbitfield clearMask = GL_COLOR_BUFFER_BIT;
-            glClear(clearMask);
-            POMDOG_CHECK_ERROR_GL4(errorReporter_, "glClear");
-        }
-    }
+    std::size_t colorCount = 1;
+    bool hasDepth = false;
+    bool hasStencil = false;
+    Rect2D bounds{0, 0, 1, 1};
 
 #if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
-    if (useBackBuffer) {
-        POMDOG_ASSERT(renderTargets_.size() >= 1);
-        POMDOG_ASSERT(renderTargets_.front() == nullptr);
-    }
+    renderPassFormats_ = {};
 #endif
-    if (!useBackBuffer) {
-        POMDOG_ASSERT(frameBuffer_ != std::nullopt);
-        POMDOG_ASSERT(renderTargets_.size() == 8);
 
-        // NOTE: Assign nullptr to the renderTargets.
-        std::fill(std::begin(renderTargets_), std::end(renderTargets_), nullptr);
+    if (useBackBuffer) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        hasDepth = useDepthStencil && backBufferHasDepth_;
+        hasStencil = useDepthStencil && backBufferHasStencil_;
 
-        std::array<GLenum, 8> attachments;
-        POMDOG_ASSERT(attachments.size() == renderTargets_.size());
-
-        // NOTE: Bind color attachments to frame buffer.
-        int index = 0;
-        for (auto& tuple : renderPass.renderTargets) {
-            auto& renderTarget = std::get<0>(tuple);
-            if (renderTarget == nullptr) {
-                break;
+        if (auto device = graphicsDevice_.lock(); device != nullptr) {
+            const auto presentationParameters = device->getPresentationParameters();
+            bounds = Rect2D{0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+            renderPassFormats_.colors[0] = presentationParameters.backBufferFormat;
+            renderPassFormats_.colorCount = 1;
+            if (useDepthStencil) {
+                renderPassFormats_.depthStencil = presentationParameters.depthStencilFormat;
             }
-            const auto renderTargetGL4 = static_down_cast<RenderTarget2DGL4>(renderTarget);
-            POMDOG_ASSERT(renderTargetGL4 != nullptr);
+#endif
+        }
+    }
+    else {
+        POMDOG_ASSERT(frameBuffer_ != std::nullopt);
+        glBindFramebuffer(GL_FRAMEBUFFER, frameBuffer_->value);
 
-            renderTargetGL4->bindToFramebuffer(frameBuffer_->value, toColorAttachment(index));
-
-            renderTargets_[index] = std::move(renderTargetGL4);
-            attachments[index] = toColorAttachment(index);
-            ++index;
+        offscreenDepthAttached_ = useDepthStencil;
+        if (offscreenDepthAttached_) {
+            const auto& depthStencil = depthStencilAttachment->texture;
+            setDepthStencilBuffer(*frameBuffer_, depthStencil);
+            hasDepth = true;
+            hasStencil = SurfaceFormatHelper::hasStencil(depthStencil->getFormat());
         }
 
-        POMDOG_ASSERT(!renderTargets_.empty());
-        POMDOG_ASSERT(renderTargets_.front() != nullptr);
+        std::array<GLenum, 8> colorAttachments;
+        colorCount = 0;
+        for (const auto& attachment : renderPass.colorAttachments) {
+            if (attachment.texture == nullptr) {
+                break;
+            }
+            auto renderTarget = static_down_cast<RenderTarget2DGL4>(attachment.texture);
+            POMDOG_ASSERT(renderTarget != nullptr);
+            const auto attachmentPoint = toColorAttachment(colorCount);
+            renderTarget->bindToFramebuffer(frameBuffer_->value, attachmentPoint);
+            renderTargets_[colorCount] = std::move(renderTarget);
+            colorAttachments[colorCount] = attachmentPoint;
+            ++colorCount;
+        }
+        validateFrameBuffer(*frameBuffer_, colorAttachments.data(), static_cast<GLsizei>(colorCount));
+        bounds = renderTargets_.front()->getBounds();
 
-        const auto renderTargetCount = index;
-
-        POMDOG_ASSERT(!attachments.empty());
-        POMDOG_ASSERT(renderTargetCount > 0);
-        validateFrameBuffer(*frameBuffer_, attachments.data(), static_cast<GLsizei>(renderTargetCount));
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+        for (std::size_t index = 0; index < colorCount; ++index) {
+            const auto& renderTarget = renderTargets_[index];
+            POMDOG_ASSERT(renderTarget->getBounds() == bounds);
+            renderPassFormats_.colors[index] = renderTarget->getFormat();
+        }
+        renderPassFormats_.colorCount = static_cast<u32>(colorCount);
+        if (offscreenDepthAttached_) {
+            const auto& depthStencil = depthStencilAttachment->texture;
+            POMDOG_ASSERT(depthStencil->getWidth() == bounds.width);
+            POMDOG_ASSERT(depthStencil->getHeight() == bounds.height);
+            renderPassFormats_.depthStencil = depthStencil->getFormat();
+        }
+#endif
     }
+    POMDOG_CHECK_ERROR_GL4(errorReporter_, "bind render pass attachments");
+
+    std::array<GLenum, 10> discardAtStart;
+    std::size_t discardAtStartCount = 0;
+    discardAttachmentCount_ = 0;
+
+    const auto setDiscard = [&](GLenum attachment, AttachmentLoadOp loadOp, AttachmentStoreOp storeOp) {
+        if (loadOp == AttachmentLoadOp::Discard) {
+            discardAtStart[discardAtStartCount] = attachment;
+            ++discardAtStartCount;
+        }
+        if (storeOp == AttachmentStoreOp::Discard) {
+            discardAttachments_[discardAttachmentCount_] = attachment;
+            ++discardAttachmentCount_;
+        }
+    };
+
+    for (std::size_t index = 0; index < colorCount; ++index) {
+        const auto& color = renderPass.colorAttachments[index];
+        auto attachment = backBufferColorAttachment_;
+        if (!useBackBuffer) {
+            attachment = toColorAttachment(index);
+        }
+        setDiscard(attachment, color.loadOp, color.storeOp);
+    }
+
+    if (hasDepth) {
+        const auto attachment = useBackBuffer ? backBufferDepthAttachment_ : GL_DEPTH_ATTACHMENT;
+        setDiscard(attachment, depthStencilAttachment->depthLoadOp, depthStencilAttachment->depthStoreOp);
+    }
+    if (hasStencil) {
+        const auto attachment = useBackBuffer ? backBufferStencilAttachment_ : GL_STENCIL_ATTACHMENT;
+        setDiscard(attachment, depthStencilAttachment->stencilLoadOp, depthStencilAttachment->stencilStoreOp);
+    }
+
+    if (discardAtStartCount != 0) {
+        invalidateAttachments(std::span{discardAtStart}.first(discardAtStartCount));
+        POMDOG_CHECK_ERROR_GL4(errorReporter_, "invalidate render pass attachments at start");
+    }
+
+    // NOTE: Attachment clears cover the entire target, regardless of the previous draw state.
+    bool clearing = false;
+    const auto beginClear = [&] {
+        if (!clearing) {
+            glDisable(GL_SCISSOR_TEST);
+            needToApplyPipelineState_ = true;
+            clearing = true;
+        }
+    };
+
+    for (std::size_t index = 0; index < colorCount; ++index) {
+        const auto& color = renderPass.colorAttachments[index];
+        if (color.loadOp == AttachmentLoadOp::Clear) {
+            beginClear();
+            glClearBufferfv(GL_COLOR, static_cast<GLint>(index), color.clearValue.data());
+        }
+    }
+    if (hasDepth && (depthStencilAttachment->depthLoadOp == AttachmentLoadOp::Clear)) {
+        beginClear();
+        glDepthMask(GL_TRUE);
+        const auto depth = std::clamp(depthStencilAttachment->depthClearValue, 0.0f, 1.0f);
+        glClearBufferfv(GL_DEPTH, 0, &depth);
+    }
+    if (hasStencil && (depthStencilAttachment->stencilLoadOp == AttachmentLoadOp::Clear)) {
+        beginClear();
+        glStencilMask(~GLuint{0});
+        const auto stencil = static_cast<GLint>(depthStencilAttachment->stencilClearValue);
+        glClearBufferiv(GL_STENCIL, 0, &stencil);
+    }
+    POMDOG_CHECK_ERROR_GL4(errorReporter_, "clear render pass attachments");
+
+    // NOTE: Each pass starts with a viewport and scissor rectangle that cover the
+    // entire attachment unless the caller supplies them, as Metal and WebGPU do.
+    setViewportImpl(renderPass.viewport.value_or(Viewport{bounds}), graphicsDevice_, useBackBuffer);
+    setScissorRectangle(renderPass.scissorRect.value_or(bounds), graphicsDevice_, useBackBuffer);
 }
 
 void GraphicsContextGL4::endRenderPass()
 {
-    if (frameBuffer_ != std::nullopt) {
+    if (discardAttachmentCount_ != 0) {
+        invalidateAttachments(std::span{discardAttachments_}.first(discardAttachmentCount_));
+        POMDOG_CHECK_ERROR_GL4(errorReporter_, "invalidate render pass attachments at end");
+        discardAttachmentCount_ = 0;
+    }
+    if (renderTargets_.front() != nullptr) {
+        POMDOG_ASSERT(frameBuffer_ != std::nullopt);
         unbindRenderTargetsFromFrameBuffer(*frameBuffer_, renderTargets_);
-        unbindDepthStencilBufferFromFrameBuffer(*frameBuffer_);
-        POMDOG_ASSERT(renderTargets_.size() >= 1);
-        POMDOG_ASSERT(renderTargets_.front() == nullptr);
+        if (offscreenDepthAttached_) {
+            unbindDepthStencilBufferFromFrameBuffer(*frameBuffer_);
+            offscreenDepthAttached_ = false;
+        }
     }
 }
 

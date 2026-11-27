@@ -4,6 +4,7 @@
 
 #include "pomdog/basic/conditional_compilation.h"
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/backends/attachment_formats.h"
 #include "pomdog/gpu/backends/graphics_context.h"
 #include "pomdog/gpu/gl4/error_checker.h"
 #include "pomdog/gpu/gl4/opengl_prerequisites.h"
@@ -154,6 +155,7 @@ private:
     std::vector<std::weak_ptr<Texture>> weakTextures_;
     std::vector<std::weak_ptr<Texture>> weakRenderTargets_;
     ErrorReporterGL4 errorReporter_;
+    AttachmentFormats renderPassFormats_;
 #endif
     std::shared_ptr<OpenGLContext> nativeContext_;
     std::shared_ptr<PipelineStateGL4> pipelineState_;
@@ -162,7 +164,16 @@ private:
     std::vector<std::optional<GLenum>> textures_;
     std::optional<FrameBufferGL4> frameBuffer_;
     std::array<std::shared_ptr<RenderTarget2DGL4>, 8> renderTargets_;
+    std::array<GLenum, 10> discardAttachments_ = {};
+    std::size_t discardAttachmentCount_ = 0;
+    GLenum backBufferColorAttachment_ = GL_COLOR;
+    GLenum backBufferDepthAttachment_ = GL_DEPTH;
+    GLenum backBufferStencilAttachment_ = GL_STENCIL;
     PrimitiveTopologyGL4 primitiveTopology_;
+    bool backBufferHasDepth_ = false;
+    bool backBufferHasStencil_ = false;
+    bool depthStencilEnabled_ = true;
+    bool offscreenDepthAttached_ = false;
     bool needToApplyInputLayout_ = true;
     bool needToApplyPipelineState_ = true;
 };

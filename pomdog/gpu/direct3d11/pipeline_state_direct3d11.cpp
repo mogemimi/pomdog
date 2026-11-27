@@ -361,6 +361,7 @@ PipelineStateDirect3D11::initialize(
     POMDOG_ASSERT(device);
 
     sampleMask_ = descriptor.multiSampleMask;
+    attachmentFormats_ = makeAttachmentFormats(descriptor);
 
     if (auto [result, err] = createBlendState(device, descriptor.blendState); err != nullptr) {
         return errors::wrap(std::move(err), "createBlendState() failed");
@@ -445,6 +446,12 @@ void PipelineStateDirect3D11::apply(
     deviceContext->OMSetBlendState(blendState_.Get(), blendFactor, sampleMask_);
     deviceContext->OMSetDepthStencilState(depthStencilState_.Get(), 0);
     deviceContext->RSSetState(rasterizerState_.Get());
+}
+
+const AttachmentFormats&
+PipelineStateDirect3D11::getAttachmentFormats() const noexcept
+{
+    return attachmentFormats_;
 }
 
 } // namespace pomdog::gpu::detail::direct3d11

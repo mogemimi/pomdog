@@ -17,6 +17,10 @@ public:
 
     /// Swaps the front and back color buffers.
     virtual void swapBuffers() = 0;
+
+    /// Returns whether binding framebuffer zero selects an emulated framebuffer object.
+    [[nodiscard]] virtual bool
+    usesOffscreenBackBuffer() const noexcept;
 };
 
 } // namespace pomdog::gpu::detail::gl4

@@ -23,6 +23,11 @@
 #include "pomdog/math/rect2d.h"
 #include "pomdog/math/vector4.h"
 #include "pomdog/utility/assert.h"
+#include "pomdog/utility/string_format.h"
+
+POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
+#include <vector>
+POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
 namespace pomdog::gpu::detail::vulkan {
 namespace {
@@ -38,6 +43,79 @@ toVkIndexType(IndexFormat format) noexcept
     }
     return VK_INDEX_TYPE_UINT32;
 }
+
+[[nodiscard]] VkAttachmentLoadOp
+toVkLoadOp(AttachmentLoadOp operation, bool initialized) noexcept
+{
+    switch (operation) {
+    case AttachmentLoadOp::Load:
+        // NOTE: An image in the undefined layout has no contents to load yet.
+        if (!initialized) {
+            return VK_ATTACHMENT_LOAD_OP_CLEAR;
+        }
+        return VK_ATTACHMENT_LOAD_OP_LOAD;
+    case AttachmentLoadOp::Clear:
+        return VK_ATTACHMENT_LOAD_OP_CLEAR;
+    case AttachmentLoadOp::Discard:
+        return VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    }
+    return VK_ATTACHMENT_LOAD_OP_LOAD;
+}
+
+[[nodiscard]] VkAttachmentStoreOp
+toVkStoreOp(AttachmentStoreOp operation) noexcept
+{
+    if (operation == AttachmentStoreOp::Discard) {
+        return VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    }
+    return VK_ATTACHMENT_STORE_OP_STORE;
+}
+
+[[nodiscard]] RenderPassAttachmentVulkan
+makeColorAttachment(const ColorAttachment& attachment, VkFormat format, VkImageLayout layout, bool initialized) noexcept
+{
+    RenderPassAttachmentVulkan result;
+    result.format = format;
+    result.loadOp = toVkLoadOp(attachment.loadOp, initialized);
+    result.storeOp = toVkStoreOp(attachment.storeOp);
+    if (result.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) {
+        result.initialLayout = layout;
+    }
+    result.finalLayout = layout;
+    return result;
+}
+
+[[nodiscard]] RenderPassAttachmentVulkan
+makeDepthStencilAttachment(const DepthStencilAttachment& attachment, VkFormat format, bool initialized) noexcept
+{
+    RenderPassAttachmentVulkan result;
+    result.format = format;
+    result.loadOp = toVkLoadOp(attachment.depthLoadOp, initialized);
+    result.storeOp = toVkStoreOp(attachment.depthStoreOp);
+
+    if ((format == VK_FORMAT_D24_UNORM_S8_UINT) || (format == VK_FORMAT_D32_SFLOAT_S8_UINT)) {
+        result.stencilLoadOp = toVkLoadOp(attachment.stencilLoadOp, initialized);
+        result.stencilStoreOp = toVkStoreOp(attachment.stencilStoreOp);
+    }
+
+    result.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    if ((result.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) || (result.stencilLoadOp == VK_ATTACHMENT_LOAD_OP_LOAD)) {
+        result.initialLayout = result.finalLayout;
+    }
+    return result;
+}
+
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+void checkPipelineAttachmentFormats(
+    const PipelineStateVulkan* pipelineState,
+    const RenderPassDescVulkan& renderPassDesc)
+{
+    POMDOG_ASSERT(pipelineState != nullptr);
+
+    // NOTE: A pipeline can draw only in a render pass compatible with the one it was created for.
+    POMDOG_ASSERT(isCompatibleRenderPass(pipelineState->getRenderPassDesc(), renderPassDesc));
+}
+#endif
 
 } // namespace
 
@@ -92,26 +170,35 @@ CommandListVulkan::CommandListVulkan(
 
 CommandListVulkan::~CommandListVulkan()
 {
-    for (auto fb : mrtFramebuffers_) {
-        vkDestroyFramebuffer(device_, fb, nullptr);
+    if (commandBuffer_ != nullptr) {
+        POMDOG_ASSERT(commandPool_ != nullptr);
+        vkFreeCommandBuffers(device_, commandPool_, 1, &commandBuffer_);
     }
-    for (auto rp : mrtRenderPasses_) {
-        vkDestroyRenderPass(device_, rp, nullptr);
+    for (const auto& cached : framebufferCache_) {
+        vkDestroyFramebuffer(device_, cached.handle, nullptr);
+    }
+    for (const auto& cached : renderPassCache_) {
+        vkDestroyRenderPass(device_, cached.handle, nullptr);
     }
     if (descriptorPool_ != nullptr) {
         POMDOG_ASSERT(device_ != nullptr);
         vkDestroyDescriptorPool(device_, descriptorPool_, nullptr);
-    }
-    if (commandBuffer_ != nullptr) {
-        POMDOG_ASSERT(device_ != nullptr);
-        POMDOG_ASSERT(commandPool_ != nullptr);
-        vkFreeCommandBuffers(device_, commandPool_, 1, &commandBuffer_);
     }
 }
 
 VkCommandBuffer CommandListVulkan::getCommandBuffer() const noexcept
 {
     return commandBuffer_;
+}
+
+unsafe_ptr<const Error> CommandListVulkan::getFatalError() const noexcept
+{
+    return fatalError_.get();
+}
+
+bool CommandListVulkan::usesBackBuffer() const noexcept
+{
+    return usesBackBuffer_;
 }
 
 void CommandListVulkan::close()
@@ -132,17 +219,20 @@ void CommandListVulkan::reset()
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
 
-    // NOTE: Destroy MRT resources from previous frame
-    for (auto fb : mrtFramebuffers_) {
-        vkDestroyFramebuffer(device_, fb, nullptr);
-    }
-    mrtFramebuffers_.clear();
-    for (auto rp : mrtRenderPasses_) {
-        vkDestroyRenderPass(device_, rp, nullptr);
-    }
-    mrtRenderPasses_.clear();
-
     vkResetCommandBuffer(commandBuffer_, 0);
+
+    // NOTE: Keep offscreen framebuffers reusable through an intervening back-buffer submission.
+    // Drop older entries after resetting the command buffer that could refer to them.
+    for (auto& cached : framebufferCache_) {
+        ++cached.resetsSinceUse;
+    }
+    std::erase_if(framebufferCache_, [this](const CachedFramebuffer& cached) {
+        if (cached.resetsSinceUse <= kFramebufferRetentionResets) {
+            return false;
+        }
+        vkDestroyFramebuffer(device_, cached.handle, nullptr);
+        return true;
+    });
 
     VkCommandBufferBeginInfo beginInfo = {};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -152,6 +242,8 @@ void CommandListVulkan::reset()
     isRecording_ = true;
     isInRenderPass_ = false;
     isDiscarded_ = false;
+    usesBackBuffer_ = false;
+    fatalError_.reset();
 
     // NOTE: Reset descriptor pool for this frame
     if (descriptorPool_ != nullptr) {
@@ -171,6 +263,9 @@ void CommandListVulkan::draw(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
+#endif
 
     flushDescriptorSets();
 
@@ -192,6 +287,9 @@ void CommandListVulkan::drawIndexed(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
+#endif
 
     flushDescriptorSets();
 
@@ -216,6 +314,9 @@ void CommandListVulkan::drawInstanced(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
+#endif
 
     flushDescriptorSets();
 
@@ -239,6 +340,9 @@ void CommandListVulkan::drawIndexedInstanced(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
+#endif
 
     flushDescriptorSets();
 
@@ -251,7 +355,46 @@ void CommandListVulkan::drawIndexedInstanced(
         startInstanceLocation);
 }
 
-void CommandListVulkan::beginRenderPass(RenderPass&& renderPass)
+VkResult CommandListVulkan::getOrCreateRenderPass(const RenderPassDescVulkan& desc, VkRenderPass& renderPass)
+{
+    for (const auto& cached : renderPassCache_) {
+        if (cached.desc == desc) {
+            renderPass = cached.handle;
+            return VK_SUCCESS;
+        }
+    }
+
+    const auto result = createRenderPass(device_, desc, renderPass);
+    if (result == VK_SUCCESS) {
+        renderPassCache_.push_back({desc, renderPass});
+    }
+    return result;
+}
+
+VkResult CommandListVulkan::getOrCreateFramebuffer(
+    VkRenderPass renderPass,
+    VkExtent2D extent,
+    const std::array<std::shared_ptr<Texture>, 9>& attachments,
+    std::span<const VkImageView> views,
+    VkFramebuffer& framebuffer)
+{
+    for (auto& cached : framebufferCache_) {
+        if (cached.attachments == attachments) {
+            // NOTE: Load/store variants are compatible with the same framebuffer.
+            cached.resetsSinceUse = 0;
+            framebuffer = cached.handle;
+            return VK_SUCCESS;
+        }
+    }
+
+    const auto result = createFramebuffer(device_, renderPass, extent, views, framebuffer);
+    if (result == VK_SUCCESS) {
+        framebufferCache_.push_back({attachments, framebuffer});
+    }
+    return result;
+}
+
+void CommandListVulkan::beginRenderPass(RenderPass renderPass)
 {
     if (isDiscarded_) {
         return;
@@ -269,250 +412,147 @@ void CommandListVulkan::beginRenderPass(RenderPass&& renderPass)
         return;
     }
 
-    // NOTE: Count active render targets
-    u32 activeRTCount = 0;
-    for (u32 i = 0; i < renderPass.renderTargets.size(); ++i) {
-        auto& [rt, cc] = renderPass.renderTargets[i];
-        if (rt != nullptr) {
-            ++activeRTCount;
-        }
-        else {
-            break;
-        }
-    }
+    const bool useBackBuffer = (renderPass.colorAttachments.front().texture == nullptr);
+    const auto& depthStencilAttachment = renderPass.depthStencilAttachment;
+    POMDOG_ASSERT(!depthStencilAttachment.has_value() || (useBackBuffer == (depthStencilAttachment->texture == nullptr)));
 
-    auto& [renderTarget, clearColor] = renderPass.renderTargets[0];
+    RenderPassDescVulkan desc;
+    VkExtent2D extent = {};
+    VkFormat depthFormat = VK_FORMAT_UNDEFINED;
+    bool depthInitialized = true;
+    std::array<std::shared_ptr<Texture>, 9> attachments;
+    std::array<VkImageView, 9> views = {};
 
-    if (activeRTCount > 1) {
-        // NOTE: Multiple render targets (MRT)
-        auto* rt0 = dynamic_cast<RenderTarget2DVulkan*>(renderTarget.get());
-        POMDOG_ASSERT(rt0 != nullptr);
-
-        // NOTE: Build attachment descriptions and references
-        std::array<VkAttachmentDescription, 9> attachments = {};
-        std::array<VkAttachmentReference, 8> colorRefs = {};
-        u32 totalAttachments = 0;
-
-        for (u32 i = 0; i < activeRTCount; ++i) {
-            auto& [rt, cc] = renderPass.renderTargets[i];
-            auto* rtVk = dynamic_cast<RenderTarget2DVulkan*>(rt.get());
-            POMDOG_ASSERT(rtVk != nullptr);
-
-            auto& att = attachments[totalAttachments];
-            att.format = toSurfaceFormat(rtVk->getFormat());
-            att.samples = VK_SAMPLE_COUNT_1_BIT;
-            att.loadOp = cc.has_value() ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-            att.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-            att.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-            att.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-            att.initialLayout = cc.has_value()
-                                    ? VK_IMAGE_LAYOUT_UNDEFINED
-                                    : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            att.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-
-            colorRefs[i].attachment = totalAttachments;
-            colorRefs[i].layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            ++totalAttachments;
-        }
-
-        // NOTE: Depth attachment (from external depth stencil buffer)
-        VkAttachmentReference depthRef = {};
-        VkAttachmentReference* pDepthRef = nullptr;
-        VkImageView depthImageView = nullptr;
-
-        if (renderPass.depthStencilBuffer != nullptr) {
-            auto* dsb = dynamic_cast<DepthStencilBufferVulkan*>(renderPass.depthStencilBuffer.get());
-            if (dsb != nullptr && dsb->getVkFormat() != VK_FORMAT_UNDEFINED) {
-                depthImageView = dsb->getImageView();
-
-                auto& depthAtt = attachments[totalAttachments];
-                depthAtt.format = dsb->getVkFormat();
-                depthAtt.samples = VK_SAMPLE_COUNT_1_BIT;
-                depthAtt.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-                depthAtt.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-                depthAtt.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-                depthAtt.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-                depthAtt.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-                depthAtt.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-                depthRef.attachment = totalAttachments;
-                depthRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-                pDepthRef = &depthRef;
-                ++totalAttachments;
-            }
-        }
-
-        VkSubpassDescription subpass = {};
-        subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        subpass.colorAttachmentCount = activeRTCount;
-        subpass.pColorAttachments = colorRefs.data();
-        subpass.pDepthStencilAttachment = pDepthRef;
-
-        VkSubpassDependency dependency = {};
-        dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-        dependency.dstSubpass = 0;
-        dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependency.srcAccessMask = 0;
-        dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-
-        if (pDepthRef != nullptr) {
-            dependency.srcStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-            dependency.dstStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-            dependency.dstAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-        }
-
-        VkRenderPassCreateInfo rpInfo = {};
-        rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-        rpInfo.attachmentCount = totalAttachments;
-        rpInfo.pAttachments = attachments.data();
-        rpInfo.subpassCount = 1;
-        rpInfo.pSubpasses = &subpass;
-        rpInfo.dependencyCount = 1;
-        rpInfo.pDependencies = &dependency;
-
-        VkRenderPass mrtRenderPass = nullptr;
-        if (vkCreateRenderPass(device_, &rpInfo, nullptr, &mrtRenderPass) != VK_SUCCESS) {
+    if (useBackBuffer) {
+        if (swapChain_ == nullptr) {
+            fatalError_ = errors::make("a Vulkan back buffer render pass requires a swap chain");
+            isDiscarded_ = true;
             return;
         }
-        mrtRenderPasses_.push_back(mrtRenderPass);
-
-        // NOTE: Create framebuffer with all image views
-        std::array<VkImageView, 9> fbAttachments = {};
-        u32 fbAttachmentCount = 0;
-
-        for (u32 i = 0; i < activeRTCount; ++i) {
-            auto& [rt, cc] = renderPass.renderTargets[i];
-            auto* rtVk = dynamic_cast<RenderTarget2DVulkan*>(rt.get());
-            fbAttachments[fbAttachmentCount++] = rtVk->getImageView();
-        }
-        if (depthImageView != nullptr) {
-            fbAttachments[fbAttachmentCount++] = depthImageView;
-        }
-
-        VkFramebufferCreateInfo fbInfo = {};
-        fbInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        fbInfo.renderPass = mrtRenderPass;
-        fbInfo.attachmentCount = fbAttachmentCount;
-        fbInfo.pAttachments = fbAttachments.data();
-        fbInfo.width = static_cast<u32>(rt0->getWidth());
-        fbInfo.height = static_cast<u32>(rt0->getHeight());
-        fbInfo.layers = 1;
-
-        VkFramebuffer mrtFramebuffer = nullptr;
-        if (vkCreateFramebuffer(device_, &fbInfo, nullptr, &mrtFramebuffer) != VK_SUCCESS) {
-            return;
-        }
-        mrtFramebuffers_.push_back(mrtFramebuffer);
-
-        // Begin render pass
-        VkRenderPassBeginInfo renderPassInfo = {};
-        renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        renderPassInfo.renderPass = mrtRenderPass;
-        renderPassInfo.framebuffer = mrtFramebuffer;
-        renderPassInfo.renderArea.offset = {0, 0};
-        renderPassInfo.renderArea.extent.width = static_cast<u32>(rt0->getWidth());
-        renderPassInfo.renderArea.extent.height = static_cast<u32>(rt0->getHeight());
-
-        // NOTE: Clear values: one per color attachment + optional depth
-        std::array<VkClearValue, 9> clearValues = {};
-        for (u32 i = 0; i < activeRTCount; ++i) {
-            auto& [rt, cc] = renderPass.renderTargets[i];
-            if (cc.has_value()) {
-                clearValues[i].color.float32[0] = cc->x;
-                clearValues[i].color.float32[1] = cc->y;
-                clearValues[i].color.float32[2] = cc->z;
-                clearValues[i].color.float32[3] = cc->w;
-            }
-        }
-        if (pDepthRef != nullptr) {
-            clearValues[activeRTCount].depthStencil.depth = renderPass.clearDepth.value_or(1.0f);
-            clearValues[activeRTCount].depthStencil.stencil = renderPass.clearStencil.value_or(0);
-        }
-        renderPassInfo.clearValueCount = totalAttachments;
-        renderPassInfo.pClearValues = clearValues.data();
-
-        vkCmdBeginRenderPass(commandBuffer_, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-        isInRenderPass_ = true;
-    }
-    else if (renderTarget != nullptr) {
-        // NOTE: Off-screen render target
-        auto* rt = dynamic_cast<RenderTarget2DVulkan*>(renderTarget.get());
-        POMDOG_ASSERT(rt != nullptr);
-
-        const auto rpHandle = clearColor.has_value()
-                                  ? rt->getClearRenderPass()
-                                  : rt->getLoadRenderPass();
-
-        VkRenderPassBeginInfo renderPassInfo = {};
-        renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        renderPassInfo.renderPass = rpHandle;
-        renderPassInfo.framebuffer = rt->getFramebuffer();
-        renderPassInfo.renderArea.offset = {0, 0};
-        renderPassInfo.renderArea.extent.width = static_cast<u32>(rt->getWidth());
-        renderPassInfo.renderArea.extent.height = static_cast<u32>(rt->getHeight());
-
-        std::array<VkClearValue, 2> clearValues = {};
-        if (clearColor.has_value()) {
-            clearValues[0].color.float32[0] = clearColor->x;
-            clearValues[0].color.float32[1] = clearColor->y;
-            clearValues[0].color.float32[2] = clearColor->z;
-            clearValues[0].color.float32[3] = clearColor->w;
-        }
-        clearValues[1].depthStencil.depth = renderPass.clearDepth.value_or(1.0f);
-        clearValues[1].depthStencil.stencil = renderPass.clearStencil.value_or(0);
-        renderPassInfo.clearValueCount = static_cast<u32>(clearValues.size());
-        renderPassInfo.pClearValues = clearValues.data();
-
-        vkCmdBeginRenderPass(commandBuffer_, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-        isInRenderPass_ = true;
-    }
-    else if (swapChain_ != nullptr) {
-        // NOTE: Default backbuffer via swap chain
         const auto acquireResult = swapChain_->acquireNextImage();
         if ((acquireResult != VK_SUCCESS) && (acquireResult != VK_SUBOPTIMAL_KHR)) {
-            // NOTE: No image belongs to this frame. Skip render passes and draws
-            // until reset(); the host recreates the swap chain or stops the loop.
             isDiscarded_ = true;
             return;
         }
 
-        const auto rpHandle = swapChain_->selectRenderPass(clearColor.has_value());
-
-        VkRenderPassBeginInfo renderPassInfo = {};
-        renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        renderPassInfo.renderPass = rpHandle;
-        renderPassInfo.framebuffer = swapChain_->getCurrentFramebuffer();
-        renderPassInfo.renderArea.offset = {0, 0};
-        renderPassInfo.renderArea.extent = swapChain_->getExtent();
-
-        std::array<VkClearValue, 2> clearValues = {};
-        if (clearColor.has_value()) {
-            clearValues[0].color.float32[0] = clearColor->x;
-            clearValues[0].color.float32[1] = clearColor->y;
-            clearValues[0].color.float32[2] = clearColor->z;
-            clearValues[0].color.float32[3] = clearColor->w;
-        }
-        clearValues[1].depthStencil.depth = renderPass.clearDepth.value_or(1.0f);
-        clearValues[1].depthStencil.stencil = renderPass.clearStencil.value_or(0);
-        renderPassInfo.clearValueCount = static_cast<u32>(clearValues.size());
-        renderPassInfo.pClearValues = clearValues.data();
-
-        vkCmdBeginRenderPass(commandBuffer_, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-        isInRenderPass_ = true;
-    }
-
-    if (renderPass.viewport) {
-        const auto& vp = *renderPass.viewport;
-        if (vp.width > 0 && vp.height > 0) {
-            setViewport(vp);
+        extent = swapChain_->getExtent();
+        desc.colorCount = 1;
+        desc.colors[0] = makeColorAttachment(
+            renderPass.colorAttachments.front(), swapChain_->getSurfaceFormat(),
+            VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, swapChain_->isCurrentImageInitialized());
+        if (depthStencilAttachment.has_value()) {
+            depthFormat = swapChain_->getDepthFormat();
+            depthInitialized = swapChain_->isDepthInitialized();
         }
     }
-    if (renderPass.scissorRect) {
-        const auto& sr = *renderPass.scissorRect;
-        if (sr.width > 0 && sr.height > 0) {
-            setScissorRect(sr);
+    else {
+        for (const auto& color : renderPass.colorAttachments) {
+            if (color.texture == nullptr) {
+                break;
+            }
+            const auto* renderTarget = dynamic_cast<RenderTarget2DVulkan*>(color.texture.get());
+            POMDOG_ASSERT(renderTarget != nullptr);
+            const VkExtent2D targetExtent = {
+                static_cast<u32>(renderTarget->getWidth()),
+                static_cast<u32>(renderTarget->getHeight()),
+            };
+            if (desc.colorCount == 0) {
+                extent = targetExtent;
+            }
+            else if ((extent.width != targetExtent.width) || (extent.height != targetExtent.height)) {
+                fatalError_ = errors::make("Vulkan render pass color attachments must have the same dimensions");
+                isDiscarded_ = true;
+                return;
+            }
+
+            const auto index = desc.colorCount;
+            ++desc.colorCount;
+            desc.colors[index] = makeColorAttachment(
+                color, toSurfaceFormat(renderTarget->getFormat()), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, true);
+            attachments[index] = color.texture;
+            views[index] = renderTarget->getAttachmentView();
         }
+
+        if (depthStencilAttachment.has_value()) {
+            const auto* depthStencil = dynamic_cast<DepthStencilBufferVulkan*>(depthStencilAttachment->texture.get());
+            POMDOG_ASSERT(depthStencil != nullptr);
+            if ((extent.width != static_cast<u32>(depthStencil->getWidth())) ||
+                (extent.height != static_cast<u32>(depthStencil->getHeight()))) {
+                fatalError_ = errors::make("Vulkan render pass depth and color attachments must have the same dimensions");
+                isDiscarded_ = true;
+                return;
+            }
+
+            depthFormat = depthStencil->getVkFormat();
+            attachments[desc.colorCount] = depthStencilAttachment->texture;
+            views[desc.colorCount] = depthStencil->getImageView();
+        }
+    }
+
+    const bool hasDepthStencil = (depthFormat != VK_FORMAT_UNDEFINED);
+    if (hasDepthStencil) {
+        desc.depthStencil = makeDepthStencilAttachment(*depthStencilAttachment, depthFormat, depthInitialized);
+    }
+
+    VkRenderPass nativeRenderPass = nullptr;
+    if (const auto result = getOrCreateRenderPass(desc, nativeRenderPass); result != VK_SUCCESS) {
+        fatalError_ = errors::make(pomdog::format("vkCreateRenderPass() failed with error code: {}", static_cast<i32>(result)));
+        isDiscarded_ = true;
+        return;
+    }
+
+    const u32 attachmentCount = desc.colorCount + (hasDepthStencil ? 1u : 0u);
+    VkFramebuffer framebuffer = nullptr;
+    const auto framebufferResult = useBackBuffer
+                                       ? swapChain_->getCurrentFramebuffer(nativeRenderPass, hasDepthStencil, framebuffer)
+                                       : getOrCreateFramebuffer(nativeRenderPass, extent, attachments, std::span{views}.first(attachmentCount), framebuffer);
+    if (framebufferResult != VK_SUCCESS) {
+        fatalError_ = errors::make(pomdog::format("vkCreateFramebuffer() failed with error code: {}", static_cast<i32>(framebufferResult)));
+        isDiscarded_ = true;
+        return;
+    }
+
+    std::array<VkClearValue, 9> clearValues = {};
+    for (u32 index = 0; index < desc.colorCount; ++index) {
+        const auto& color = renderPass.colorAttachments[index].clearValue;
+        VkClearColorValue clearColor = {{color.x, color.y, color.z, color.w}};
+        clearValues[index].color = clearColor;
+    }
+    if (hasDepthStencil) {
+        clearValues[desc.colorCount].depthStencil.depth = depthStencilAttachment->depthClearValue;
+        clearValues[desc.colorCount].depthStencil.stencil = depthStencilAttachment->stencilClearValue;
+    }
+
+    VkRenderPassBeginInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    info.renderPass = nativeRenderPass;
+    info.framebuffer = framebuffer;
+    info.renderArea.extent = extent;
+    info.clearValueCount = attachmentCount;
+    info.pClearValues = clearValues.data();
+    vkCmdBeginRenderPass(commandBuffer_, &info, VK_SUBPASS_CONTENTS_INLINE);
+    isInRenderPass_ = true;
+
+#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+    renderPassDesc_ = desc;
+#endif
+
+    if (useBackBuffer) {
+        usesBackBuffer_ = true;
+        swapChain_->markCurrentImageInitialized();
+        if (hasDepthStencil) {
+            swapChain_->markDepthInitialized();
+        }
+    }
+
+    // NOTE: Each pass starts with a viewport and scissor rectangle that cover the
+    // entire attachment unless the caller supplies them, as Metal and WebGPU do.
+    const Rect2D bounds{0, 0, static_cast<i32>(extent.width), static_cast<i32>(extent.height)};
+    if (const auto viewport = renderPass.viewport.value_or(Viewport{bounds}); (viewport.width > 0) && (viewport.height > 0)) {
+        setViewport(viewport);
+    }
+    if (const auto scissorRect = renderPass.scissorRect.value_or(bounds); (scissorRect.width > 0) && (scissorRect.height > 0)) {
+        setScissorRect(scissorRect);
     }
 }
 

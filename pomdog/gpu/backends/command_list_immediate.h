@@ -82,8 +82,8 @@ public:
         u32 startIndexLocation,
         u32 startInstanceLocation) override;
 
-    /// Begins a new render pass.
-    void beginRenderPass(RenderPass&& renderPass) override;
+    /// Begins a new render pass with the specified attachments.
+    void beginRenderPass(RenderPass renderPass) override;
 
     /// Ends the current render pass.
     void endRenderPass() override;

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/backends/attachment_formats.h"
 #include "pomdog/gpu/pipeline_state.h"
 #include "pomdog/utility/errors.h"
 
@@ -34,6 +35,7 @@ private:
     __strong MTLRenderPipelineReflection* reflection_ = nullptr;
     RasterizerStateMetal rasterizerState_ = {};
     MTLPrimitiveType primitiveType_ = MTLPrimitiveTypeTriangle;
+    AttachmentFormats attachmentFormats_ = {};
 
 public:
     ~PipelineStateMetal() override;
@@ -50,6 +52,10 @@ public:
     /// Returns the primitive topology as an MTLPrimitiveType.
     [[nodiscard]] MTLPrimitiveType
     getPrimitiveType() const noexcept;
+
+    /// Returns the attachment formats that the pipeline renders to.
+    [[nodiscard]] const AttachmentFormats&
+    getAttachmentFormats() const noexcept;
 };
 
 } // namespace pomdog::gpu::detail::metal
