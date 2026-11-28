@@ -65,7 +65,7 @@ struct HTTPClientOptions final {
     /// Verifies the servers of https requests, as `connectTLSStream()` does.
     /// Without it, https requests fail, and http requests still work. The web
     /// needs it too, though the browser verifies the servers there.
-    std::shared_ptr<TrustStore> trustStore;
+    std::shared_ptr<TrustStore> trustStore = nullptr;
 };
 
 /// Sends HTTP requests and receives their responses.

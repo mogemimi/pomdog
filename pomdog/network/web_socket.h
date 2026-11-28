@@ -84,7 +84,7 @@ struct WebSocketOptions final {
     /// picks one of them, and `WebSocket::getProtocol()` tells which. Each
     /// must be a token of characters from "!" to "~" without separators, and
     /// they must differ.
-    std::vector<std::string> protocols;
+    std::vector<std::string> protocols = {};
 
     /// Fails the connection when a message is larger than this many bytes, so
     /// that a server cannot use up the memory. Zero sets no limit.
@@ -93,7 +93,7 @@ struct WebSocketOptions final {
     /// Verifies the server of a wss URL, as `connectTLSStream()` does.
     /// Without it, wss URLs fail, and ws URLs still work. The web needs it
     /// too, though the browser verifies the servers there.
-    std::shared_ptr<TrustStore> trustStore;
+    std::shared_ptr<TrustStore> trustStore = nullptr;
 };
 
 /// WebSocket is a connection that carries messages in both directions, by the

@@ -41,12 +41,12 @@ public:
 struct TrustStoreDesc final {
     /// The root certificates, one or more in PEM format. Text between the
     /// certificates, such as comments, is ignored.
-    std::span<const u8> rootCertificatesPEM;
+    std::span<const u8> rootCertificatesPEM = {};
 
     /// The distrusted public keys, as a `.dkeys` file that distrusted-keys-gen
     /// writes from a PEM file of distrusted certificates, such as
     /// `assets/certificates/distrusted_certificates.pem`. Empty for none.
-    std::span<const u8> distrustedKeys;
+    std::span<const u8> distrustedKeys = {};
 };
 
 /// Creates a trust store from desc.

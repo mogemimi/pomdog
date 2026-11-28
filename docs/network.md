@@ -37,14 +37,11 @@ auto [keysFile, keysFileErr] = vfs::open(
     fs, computeStringHash64("/assets"), computeStringHash64("certificates/distrusted_keys.dkeys"));
 auto [keys, keysErr] = keysFile->view();
 
-network::TrustStoreDesc desc;
-desc.rootCertificatesPEM = pem;
-desc.distrustedKeys = keys;
-auto trustStore = network::createTrustStore(desc);
-
-network::HTTPClientOptions options;
-options.trustStore = std::move(*trustStore);
-httpClient_ = *network::createHTTPClient(options);
+auto trustStore = network::createTrustStore({
+    .rootCertificatesPEM = pem,
+    .distrustedKeys = keys,
+});
+httpClient_ = *network::createHTTPClient({.trustStore = std::move(*trustStore)});
 ```
 
 Send a request when the game needs the data, and keep its ID:
