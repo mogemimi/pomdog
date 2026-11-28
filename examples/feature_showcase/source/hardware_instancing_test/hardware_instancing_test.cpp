@@ -118,19 +118,22 @@ HardwareInstancingTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/
     }
     {
         // For details, see 'struct VertexCombined' members
-        gpu::InputLayoutDesc inputLayout = {};
-        gpu::InputLayoutBuilder::addVertex(inputLayout,
-            0, gpu::InputClassification::PerVertex, 20,
-            {
-                gpu::InputElementFormat::Float32x3, // NOTE: VertexCombined::Position
-                gpu::InputElementFormat::Float32x2, // NOTE: VertexCombined::TextureCoord
-            });
-        gpu::InputLayoutBuilder::addVertex(inputLayout,
-            1, gpu::InputClassification::PerInstance, 32,
-            {
-                gpu::InputElementFormat::Float32x4, // NOTE: SpriteInfo::Translation
-                gpu::InputElementFormat::Float32x4, // NOTE: SpriteInfo::Color
-            });
+        const gpu::InputLayoutDesc inputLayout = {
+            .vertexBuffers = {
+                gpu::InputLayoutBuilder::createVertexBufferLayout(
+                    0, gpu::InputClassification::PerVertex, 20,
+                    {
+                        gpu::InputElementFormat::Float32x3, // NOTE: VertexCombined::Position
+                        gpu::InputElementFormat::Float32x2, // NOTE: VertexCombined::TextureCoord
+                    }),
+                gpu::InputLayoutBuilder::createVertexBufferLayout(
+                    1, gpu::InputClassification::PerInstance, 32,
+                    {
+                        gpu::InputElementFormat::Float32x4, // NOTE: SpriteInfo::Translation
+                        gpu::InputElementFormat::Float32x4, // NOTE: SpriteInfo::Color
+                    }),
+            },
+        };
 
         // NOTE: Create shaders
         std::shared_ptr<gpu::Shader> vertexShader;
@@ -164,16 +167,17 @@ HardwareInstancingTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/
 
         auto presentationParameters = graphicsDevice_->getPresentationParameters();
 
-        gpu::PipelineDesc pipelineDesc = {};
-        pipelineDesc.renderTargetViewFormats = {presentationParameters.backBufferFormat};
-        pipelineDesc.depthStencilViewFormat = presentationParameters.depthStencilFormat;
-        pipelineDesc.inputLayout = inputLayout;
-        pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::TriangleList;
-        pipelineDesc.vertexShader = std::move(vertexShader);
-        pipelineDesc.pixelShader = std::move(pixelShader);
-        pipelineDesc.blendState = gpu::BlendDesc::createDefault();
-        pipelineDesc.rasterizerState = gpu::RasterizerDesc::createDefault();
-        pipelineDesc.depthStencilState = gpu::DepthStencilDesc::createDefault();
+        const gpu::PipelineDesc pipelineDesc = {
+            .vertexShader = std::move(vertexShader),
+            .pixelShader = std::move(pixelShader),
+            .inputLayout = inputLayout,
+            .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
+            .blendState = gpu::BlendDesc::createDefault(),
+            .rasterizerState = gpu::RasterizerDesc::createDefault(),
+            .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+            .renderTargetViewFormats = {presentationParameters.backBufferFormat},
+            .depthStencilViewFormat = presentationParameters.depthStencilFormat,
+        };
 
         // NOTE: Create pipeline state
         if (auto [pipelineState, err] = graphicsDevice_->createPipelineState(pipelineDesc); err != nullptr) {

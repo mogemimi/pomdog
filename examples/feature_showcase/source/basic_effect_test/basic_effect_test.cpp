@@ -205,16 +205,21 @@ BasicEffectTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
 
         BasicEffect::BasicEffectVariant variant = BasicEffect::BasicEffectVariant::PositionNormalTexture;
 
-        auto [pipelineDesc, basicEffectErr] = BasicEffect::createBasicEffect(fs_, graphicsDevice_, variant);
+        auto [effectDesc, basicEffectErr] = BasicEffect::createBasicEffect(fs_, graphicsDevice_, variant);
         if (basicEffectErr != nullptr) {
             return errors::wrap(std::move(basicEffectErr), "failed to create basic effect");
         }
-        pipelineDesc.renderTargetViewFormats = {presentationParameters.backBufferFormat};
-        pipelineDesc.depthStencilViewFormat = presentationParameters.depthStencilFormat;
-        pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::TriangleList;
-        pipelineDesc.depthStencilState = gpu::DepthStencilDesc::createDefault();
-        pipelineDesc.blendState = gpu::BlendDesc::createNonPremultiplied();
-        pipelineDesc.rasterizerState = gpu::RasterizerDesc::createDefault();
+        const gpu::PipelineDesc pipelineDesc = {
+            .vertexShader = std::move(effectDesc.vertexShader),
+            .pixelShader = std::move(effectDesc.pixelShader),
+            .inputLayout = std::move(effectDesc.inputLayout),
+            .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
+            .blendState = gpu::BlendDesc::createNonPremultiplied(),
+            .rasterizerState = gpu::RasterizerDesc::createDefault(),
+            .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+            .renderTargetViewFormats = {presentationParameters.backBufferFormat},
+            .depthStencilViewFormat = presentationParameters.depthStencilFormat,
+        };
 
         // NOTE: Create pipeline state
         if (auto [pipelineState1, err] = graphicsDevice_->createPipelineState(pipelineDesc); err != nullptr) {
@@ -229,16 +234,21 @@ BasicEffectTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
 
         BasicEffect::BasicEffectVariant variant = BasicEffect::BasicEffectVariant::PositionColor;
 
-        auto [pipelineDesc, basicEffectErr] = BasicEffect::createBasicEffect(fs_, graphicsDevice_, variant);
+        auto [effectDesc, basicEffectErr] = BasicEffect::createBasicEffect(fs_, graphicsDevice_, variant);
         if (basicEffectErr != nullptr) {
             return errors::wrap(std::move(basicEffectErr), "failed to create basic effect");
         }
-        pipelineDesc.renderTargetViewFormats = {presentationParameters.backBufferFormat};
-        pipelineDesc.depthStencilViewFormat = presentationParameters.depthStencilFormat;
-        pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::TriangleList;
-        pipelineDesc.depthStencilState = gpu::DepthStencilDesc::createDefault();
-        pipelineDesc.blendState = gpu::BlendDesc::createNonPremultiplied();
-        pipelineDesc.rasterizerState = gpu::RasterizerDesc::createDefault();
+        const gpu::PipelineDesc pipelineDesc = {
+            .vertexShader = std::move(effectDesc.vertexShader),
+            .pixelShader = std::move(effectDesc.pixelShader),
+            .inputLayout = std::move(effectDesc.inputLayout),
+            .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
+            .blendState = gpu::BlendDesc::createNonPremultiplied(),
+            .rasterizerState = gpu::RasterizerDesc::createDefault(),
+            .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+            .renderTargetViewFormats = {presentationParameters.backBufferFormat},
+            .depthStencilViewFormat = presentationParameters.depthStencilFormat,
+        };
 
         // NOTE: Create pipeline state
         if (auto [pipelineState2, err] = graphicsDevice_->createPipelineState(pipelineDesc); err != nullptr) {

@@ -47,21 +47,26 @@ Mesh3DTest::createPipelineState(BasicEffect::BasicEffectVariant variant)
 {
     auto presentationParameters = graphicsDevice_->getPresentationParameters();
 
-    auto [pipelineDesc, basicEffectErr] = BasicEffect::createBasicEffect(fs_, graphicsDevice_, variant);
+    auto [effectDesc, basicEffectErr] = BasicEffect::createBasicEffect(fs_, graphicsDevice_, variant);
     if (basicEffectErr != nullptr) {
         return {nullptr, errors::wrap(std::move(basicEffectErr), "failed to create basic effect")};
     }
-    pipelineDesc.renderTargetViewFormats = {presentationParameters.backBufferFormat};
-    pipelineDesc.depthStencilViewFormat = presentationParameters.depthStencilFormat;
-    pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::TriangleList;
-    pipelineDesc.depthStencilState = gpu::DepthStencilDesc::createDefault();
-    pipelineDesc.blendState = gpu::BlendDesc::createNonPremultiplied();
-    pipelineDesc.rasterizerState = gpu::RasterizerDesc::createDefault();
-
-    // NOTE: The depth bias pushes the faces back a little, so that a wireframe
-    // drawn over them passes the depth test.
-    pipelineDesc.rasterizerState.depthBias = 1;
-    pipelineDesc.rasterizerState.slopeScaledDepthBias = 1.0f;
+    const gpu::PipelineDesc pipelineDesc = {
+        .vertexShader = std::move(effectDesc.vertexShader),
+        .pixelShader = std::move(effectDesc.pixelShader),
+        .inputLayout = std::move(effectDesc.inputLayout),
+        .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
+        .blendState = gpu::BlendDesc::createNonPremultiplied(),
+        // NOTE: The depth bias pushes the faces back a little, so that a wireframe
+        // drawn over them passes the depth test.
+        .rasterizerState = gpu::RasterizerDesc{
+            .depthBias = 1,
+            .slopeScaledDepthBias = 1.0f,
+        },
+        .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+        .renderTargetViewFormats = {presentationParameters.backBufferFormat},
+        .depthStencilViewFormat = presentationParameters.depthStencilFormat,
+    };
 
     auto [pipelineState, err] = graphicsDevice_->createPipelineState(pipelineDesc);
     if (err != nullptr) {

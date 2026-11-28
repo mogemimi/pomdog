@@ -110,19 +110,15 @@ HTTPClientTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
         return errors::wrap(std::move(keysErr), "failed to read distrusted keys");
     }
 
-    network::TrustStoreDesc trustStoreDesc;
-    trustStoreDesc.rootCertificatesPEM = pem;
-    trustStoreDesc.distrustedKeys = keys;
-
-    network::HTTPClientOptions clientOptions;
-    if (auto trustStore = network::createTrustStore(trustStoreDesc); !trustStore) {
+    auto trustStore = network::createTrustStore({
+        .rootCertificatesPEM = pem,
+        .distrustedKeys = keys,
+    });
+    if (!trustStore) {
         return errors::wrap(std::move(trustStore.error()), "failed to create trust store");
     }
-    else {
-        clientOptions.trustStore = std::move(*trustStore);
-    }
 
-    if (auto httpClient = network::createHTTPClient(clientOptions); !httpClient) {
+    if (auto httpClient = network::createHTTPClient({.trustStore = std::move(*trustStore)}); !httpClient) {
         return errors::wrap(std::move(httpClient.error()), "failed to create HTTPClient");
     }
     else {
