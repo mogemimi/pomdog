@@ -87,7 +87,7 @@ struct POMDOG_EXPORT GameHostOptions final {
     /// If set, the gamepad subsystem uses this database for button mappings.
     /// Can be loaded from VFS before GameHost initialization in
     /// `GameSetup::configure()`.
-    std::shared_ptr<const GameControllerDB> gameControllerDB;
+    std::shared_ptr<const GameControllerDB> gameControllerDB = nullptr;
 };
 
 } // namespace pomdog

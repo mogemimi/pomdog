@@ -25,13 +25,13 @@ struct POMDOG_EXPORT DefaultVFSSetupConfig final {
     /// assets without repacking during development. Lookups by hash key skip
     /// the overlay and read the archive. When empty, no overlay is mounted.
     /// Typically set from an `--assets-dir` command-line argument.
-    std::string assetsDir;
+    std::string assetsDir = {};
 
     /// The path to the archive index file (.idx); the matching .pak path is
     /// derived by replacing the extension. When empty, defaults to
     /// `content.idx` in the platform resource directory. Typically set from
     /// an `--archive-file` command-line argument.
-    std::string archiveFile;
+    std::string archiveFile = {};
 
     /// The VFS mount point for assets. Defaults to "/assets".
     std::string mountPoint = "/assets";
