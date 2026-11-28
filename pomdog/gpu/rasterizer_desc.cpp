@@ -4,11 +4,6 @@
 
 namespace pomdog::gpu {
 
-RasterizerDesc RasterizerDesc::createDefault() noexcept
-{
-    return createCullCounterClockwise();
-}
-
 RasterizerDesc RasterizerDesc::createCullClockwise() noexcept
 {
     RasterizerDesc desc = {};

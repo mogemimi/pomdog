@@ -4,11 +4,6 @@
 
 namespace pomdog::gpu {
 
-DepthStencilDesc DepthStencilDesc::createDefault() noexcept
-{
-    return createReadWriteDepth();
-}
-
 DepthStencilDesc DepthStencilDesc::createReadWriteDepth() noexcept
 {
     DepthStencilDesc desc = {};

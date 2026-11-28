@@ -16,6 +16,9 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 namespace pomdog::gpu {
 
 /// SamplerDesc describes the sampling state for a texture sampler.
+///
+/// The default value filters linearly and clamps texture coordinates, the same as
+/// createLinearClamp().
 struct POMDOG_EXPORT SamplerDesc final {
     /// Maximum anisotropy level used when filter is Anisotropic; clamped to the hardware limit.
     u32 maxAnisotropy = 0;
@@ -45,10 +48,6 @@ struct POMDOG_EXPORT SamplerDesc final {
     ComparisonFunction comparisonFunction = ComparisonFunction::Never;
 
     //std::array<f32, 4> borderColor;
-
-    /// Returns a sampler descriptor equivalent to `createLinearClamp()`.
-    [[nodiscard]] static SamplerDesc
-    createDefault() noexcept;
 
     /// Returns a sampler descriptor using anisotropic filtering with clamped texture addressing.
     [[nodiscard]] static SamplerDesc

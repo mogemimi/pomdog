@@ -14,6 +14,8 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 namespace pomdog::gpu {
 
 /// BlendDesc describes the blend state for all render targets in the pipeline.
+///
+/// The default value disables blending, the same as createOpaque().
 struct POMDOG_EXPORT BlendDesc final {
     /// Per-render-target blend descriptors; up to 8 render targets.
     std::array<RenderTargetBlendDesc, 8> renderTargets = {};
@@ -24,10 +26,6 @@ struct POMDOG_EXPORT BlendDesc final {
     /// Enables independent blend states per render target when true.
     /// When false, only `renderTargets[0]` is applied to all targets.
     bool independentBlendEnable = false;
-
-    /// Returns a blend state equivalent to `createOpaque()`.
-    [[nodiscard]] static BlendDesc
-    createDefault() noexcept;
 
     /// Returns a blend state for additive blending `(src*srcAlpha + dst*1)`.
     [[nodiscard]] static BlendDesc

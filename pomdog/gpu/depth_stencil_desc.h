@@ -15,6 +15,9 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 namespace pomdog::gpu {
 
 /// DepthStencilDesc describes the depth and stencil test state for a graphics pipeline.
+///
+/// The default value disables the depth and stencil tests. Use createReadWriteDepth() for
+/// the usual depth test.
 struct POMDOG_EXPORT DepthStencilDesc final {
     /// Stencil operations applied to clockwise-wound (front-facing) polygons.
     DepthStencilOperation clockwiseFace = {};
@@ -42,10 +45,6 @@ struct POMDOG_EXPORT DepthStencilDesc final {
 
     /// Enables stencil testing when true.
     bool stencilEnable = false;
-
-    /// Returns a depth-stencil state equivalent to `createReadWriteDepth()`.
-    [[nodiscard]] static DepthStencilDesc
-    createDefault() noexcept;
 
     /// Returns a depth-stencil state with depth testing and writing enabled using `ComparisonFunction::LessEqual`.
     [[nodiscard]] static DepthStencilDesc

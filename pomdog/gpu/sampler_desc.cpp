@@ -4,11 +4,6 @@
 
 namespace pomdog::gpu {
 
-SamplerDesc SamplerDesc::createDefault() noexcept
-{
-    return createLinearClamp();
-}
-
 SamplerDesc SamplerDesc::createAnisotropicClamp() noexcept
 {
     SamplerDesc desc = {};

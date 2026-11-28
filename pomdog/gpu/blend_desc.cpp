@@ -4,11 +4,6 @@
 
 namespace pomdog::gpu {
 
-BlendDesc BlendDesc::createDefault() noexcept
-{
-    return createOpaque();
-}
-
 BlendDesc BlendDesc::createAdditive() noexcept
 {
     BlendDesc desc = {};

@@ -11,6 +11,9 @@
 namespace pomdog::gpu {
 
 /// RasterizerDesc describes the rasterizer stage state for a graphics pipeline.
+///
+/// The default value fills solid and culls counter-clockwise faces, the same as
+/// createCullCounterClockwise().
 struct POMDOG_EXPORT RasterizerDesc final {
     /// A constant depth bias applied to a given pixel.
     ///
@@ -29,10 +32,6 @@ struct POMDOG_EXPORT RasterizerDesc final {
 
     /// Enable multisample antialiasing (MSAA).
     bool multisampleEnable = false;
-
-    /// Returns a rasterizer state equivalent to `createCullCounterClockwise()`.
-    [[nodiscard]] static RasterizerDesc
-    createDefault() noexcept;
 
     /// Returns a solid-fill rasterizer state that culls clockwise-wound faces.
     [[nodiscard]] static RasterizerDesc
