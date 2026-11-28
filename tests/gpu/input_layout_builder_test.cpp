@@ -17,14 +17,17 @@ namespace InputLayoutBuilder = pomdog::gpu::InputLayoutBuilder;
 
 TEST_CASE("InputLayoutBuilder")
 {
-    SUBCASE("addVertex single element")
+    SUBCASE("createVertexBufferLayout single element")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 4,
-            {
-                InputElementFormat::Float32x1,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 4,
+                    {
+                        InputElementFormat::Float32x1,
+                    }),
+            },
+        };
 
         REQUIRE(desc.vertexBuffers.size() == 1);
         REQUIRE(desc.vertexBuffers[0].elements.size() == 1);
@@ -35,16 +38,19 @@ TEST_CASE("InputLayoutBuilder")
         REQUIRE(desc.vertexBuffers[0].inputSlotClass == InputClassification::PerVertex);
         REQUIRE(desc.vertexBuffers[0].instanceStepRate == 0);
     }
-    SUBCASE("addVertex multiple elements")
+    SUBCASE("createVertexBufferLayout multiple elements")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 32,
-            {
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x2,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 32,
+                    {
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x2,
+                    }),
+            },
+        };
 
         REQUIRE(desc.vertexBuffers.size() == 1);
         auto& elements = desc.vertexBuffers[0].elements;
@@ -56,17 +62,20 @@ TEST_CASE("InputLayoutBuilder")
         REQUIRE(elements[1].byteOffset == 12);
         REQUIRE(elements[2].byteOffset == 24);
     }
-    SUBCASE("addVertex with byte offsets")
+    SUBCASE("createVertexBufferLayout with byte offsets")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 40,
-            {
-                InputElementFormat::Float32x4,
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x2,
-                InputElementFormat::Float32x1,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 40,
+                    {
+                        InputElementFormat::Float32x4,
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x2,
+                        InputElementFormat::Float32x1,
+                    }),
+            },
+        };
 
         auto& elements = desc.vertexBuffers[0].elements;
         REQUIRE(elements.size() == 4);
@@ -77,25 +86,28 @@ TEST_CASE("InputLayoutBuilder")
     }
     SUBCASE("multiple vertex buffers")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 16,
-            {
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x1,
-            });
-        InputLayoutBuilder::addVertex(desc,
-            1, InputClassification::PerInstance, 24,
-            {
-                InputElementFormat::Float32x4,
-                InputElementFormat::Float32x2,
-            });
-        InputLayoutBuilder::addVertex(desc,
-            2, InputClassification::PerInstance, 28,
-            {
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x4,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 16,
+                    {
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x1,
+                    }),
+                InputLayoutBuilder::createVertexBufferLayout(
+                    1, InputClassification::PerInstance, 24,
+                    {
+                        InputElementFormat::Float32x4,
+                        InputElementFormat::Float32x2,
+                    }),
+                InputLayoutBuilder::createVertexBufferLayout(
+                    2, InputClassification::PerInstance, 28,
+                    {
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x4,
+                    }),
+            },
+        };
 
         REQUIRE(desc.vertexBuffers.size() == 3);
 
@@ -119,13 +131,16 @@ TEST_CASE("InputLayoutBuilder")
     }
     SUBCASE("Uint8 and Unorm8 formats")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 8,
-            {
-                InputElementFormat::Uint8x4,
-                InputElementFormat::Unorm8x4,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 8,
+                    {
+                        InputElementFormat::Uint8x4,
+                        InputElementFormat::Unorm8x4,
+                    }),
+            },
+        };
 
         auto& elements = desc.vertexBuffers[0].elements;
         REQUIRE(elements.size() == 2);
@@ -136,14 +151,17 @@ TEST_CASE("InputLayoutBuilder")
     }
     SUBCASE("validate succeeds for valid layout")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 32,
-            {
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x2,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 32,
+                    {
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x2,
+                    }),
+            },
+        };
 
         auto err = InputLayoutBuilder::validate(desc);
         REQUIRE(err == nullptr);
@@ -156,13 +174,16 @@ TEST_CASE("InputLayoutBuilder")
     }
     SUBCASE("validate fails on stride too small")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 24,
-            {
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x3,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 24,
+                    {
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x3,
+                    }),
+            },
+        };
         // Manually shrink stride to trigger validation failure
         desc.vertexBuffers[0].strideBytes = 8;
 
@@ -171,29 +192,35 @@ TEST_CASE("InputLayoutBuilder")
     }
     SUBCASE("validate fails on duplicate input slot")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 12,
-            {
-                InputElementFormat::Float32x3,
-            });
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 12,
-            {
-                InputElementFormat::Float32x3,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 12,
+                    {
+                        InputElementFormat::Float32x3,
+                    }),
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 12,
+                    {
+                        InputElementFormat::Float32x3,
+                    }),
+            },
+        };
 
         auto err = InputLayoutBuilder::validate(desc);
         REQUIRE(err != nullptr);
     }
     SUBCASE("validate fails on nonzero instanceStepRate for PerVertex")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 12,
-            {
-                InputElementFormat::Float32x3,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 12,
+                    {
+                        InputElementFormat::Float32x3,
+                    }),
+            },
+        };
         desc.vertexBuffers[0].instanceStepRate = 1;
 
         auto err = InputLayoutBuilder::validate(desc);
@@ -201,12 +228,15 @@ TEST_CASE("InputLayoutBuilder")
     }
     SUBCASE("validate succeeds with stride padding")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 32,
-            {
-                InputElementFormat::Float32x3,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 32,
+                    {
+                        InputElementFormat::Float32x3,
+                    }),
+            },
+        };
 
         // stride=32 but elements total=12, extra padding is OK
         auto err = InputLayoutBuilder::validate(desc);
@@ -214,18 +244,21 @@ TEST_CASE("InputLayoutBuilder")
     }
     SUBCASE("validate succeeds for multi-buffer layout")
     {
-        InputLayoutDesc desc = {};
-        InputLayoutBuilder::addVertex(desc,
-            0, InputClassification::PerVertex, 16,
-            {
-                InputElementFormat::Float32x3,
-                InputElementFormat::Float32x1,
-            });
-        InputLayoutBuilder::addVertex(desc,
-            1, InputClassification::PerInstance, 16,
-            {
-                InputElementFormat::Float32x4,
-            });
+        InputLayoutDesc desc = {
+            .vertexBuffers = {
+                InputLayoutBuilder::createVertexBufferLayout(
+                    0, InputClassification::PerVertex, 16,
+                    {
+                        InputElementFormat::Float32x3,
+                        InputElementFormat::Float32x1,
+                    }),
+                InputLayoutBuilder::createVertexBufferLayout(
+                    1, InputClassification::PerInstance, 16,
+                    {
+                        InputElementFormat::Float32x4,
+                    }),
+            },
+        };
 
         auto err = InputLayoutBuilder::validate(desc);
         REQUIRE(err == nullptr);

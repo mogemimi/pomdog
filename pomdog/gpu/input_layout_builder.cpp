@@ -23,8 +23,8 @@ toByteSize(InputElementFormat format) noexcept
 
 } // namespace
 
-void addVertex(
-    InputLayoutDesc& desc,
+InputBufferLayoutDesc
+createVertexBufferLayout(
     u16 inputSlot,
     InputClassification slotClass,
     u32 strideInBytes,
@@ -61,7 +61,7 @@ void addVertex(
     }
 
     POMDOG_ASSERT(byteOffset <= strideInBytes);
-    desc.vertexBuffers.push_back(std::move(vertexBufferLayout));
+    return vertexBufferLayout;
 }
 
 std::unique_ptr<Error>

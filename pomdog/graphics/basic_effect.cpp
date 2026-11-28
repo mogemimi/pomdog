@@ -22,11 +22,11 @@ createBasicEffect(
     std::string vsName;
     std::string psName;
 
-    gpu::InputLayoutDesc inputLayout = {};
+    gpu::InputBufferLayoutDesc vertexBuffer = {};
 
     switch (variant) {
     case BasicEffectVariant::PositionColor:
-        gpu::InputLayoutBuilder::addVertex(inputLayout,
+        vertexBuffer = gpu::InputLayoutBuilder::createVertexBufferLayout(
             0, gpu::InputClassification::PerVertex, 28,
             {
                 gpu::InputElementFormat::Float32x3,
@@ -36,7 +36,7 @@ createBasicEffect(
         psName = "basic_effect_position_color_ps";
         break;
     case BasicEffectVariant::PositionTexture:
-        gpu::InputLayoutBuilder::addVertex(inputLayout,
+        vertexBuffer = gpu::InputLayoutBuilder::createVertexBufferLayout(
             0, gpu::InputClassification::PerVertex, 20,
             {
                 gpu::InputElementFormat::Float32x3,
@@ -46,7 +46,7 @@ createBasicEffect(
         psName = "basic_effect_position_texture_ps";
         break;
     case BasicEffectVariant::PositionNormalColor:
-        gpu::InputLayoutBuilder::addVertex(inputLayout,
+        vertexBuffer = gpu::InputLayoutBuilder::createVertexBufferLayout(
             0, gpu::InputClassification::PerVertex, 40,
             {
                 gpu::InputElementFormat::Float32x3,
@@ -57,7 +57,7 @@ createBasicEffect(
         psName = "basic_effect_position_normal_color_ps";
         break;
     case BasicEffectVariant::PositionNormalTexture:
-        gpu::InputLayoutBuilder::addVertex(inputLayout,
+        vertexBuffer = gpu::InputLayoutBuilder::createVertexBufferLayout(
             0, gpu::InputClassification::PerVertex, 32,
             {
                 gpu::InputElementFormat::Float32x3,
@@ -85,11 +85,11 @@ createBasicEffect(
         return {gpu::PipelineDesc{}, errors::wrap(std::move(psErr), "failed to load pixel shader")};
     }
 
-    gpu::PipelineDesc desc = {};
-    desc.inputLayout = inputLayout;
-    desc.vertexShader = std::move(vertexShader);
-    desc.pixelShader = std::move(pixelShader);
-
+    gpu::PipelineDesc desc = {
+        .vertexShader = std::move(vertexShader),
+        .pixelShader = std::move(pixelShader),
+        .inputLayout = gpu::InputLayoutDesc{.vertexBuffers = {std::move(vertexBuffer)}},
+    };
     return {std::move(desc), nullptr};
 }
 

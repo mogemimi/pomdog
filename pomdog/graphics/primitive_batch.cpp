@@ -89,22 +89,27 @@ PrimitivePipelineImpl::initialize(
 
         auto presentationParameters = graphicsDevice->getPresentationParameters();
 
-        gpu::PipelineDesc pipelineDesc = {};
-        pipelineDesc.renderTargetViewFormats = {presentationParameters.backBufferFormat};
-        pipelineDesc.depthStencilViewFormat = presentationParameters.depthStencilFormat;
-        pipelineDesc.vertexShader = std::move(vertexShader);
-        pipelineDesc.pixelShader = std::move(pixelShader);
-        gpu::InputLayoutBuilder::addVertex(pipelineDesc.inputLayout,
-            0, gpu::InputClassification::PerVertex, 16,
-            {
-                gpu::InputElementFormat::Float32x3,
-                gpu::InputElementFormat::Unorm8x4,
-            });
-        pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::TriangleList;
-        pipelineDesc.blendState = gpu::BlendDesc::createNonPremultiplied();
-        pipelineDesc.depthStencilState = *depthStencilDesc;
-        pipelineDesc.rasterizerState = *rasterizerDesc;
-        pipelineDesc.multiSampleMask = std::numeric_limits<u32>::max();
+        const gpu::PipelineDesc pipelineDesc = {
+            .vertexShader = std::move(vertexShader),
+            .pixelShader = std::move(pixelShader),
+            .inputLayout = gpu::InputLayoutDesc{
+                .vertexBuffers = {
+                    gpu::InputLayoutBuilder::createVertexBufferLayout(
+                        0, gpu::InputClassification::PerVertex, 16,
+                        {
+                            gpu::InputElementFormat::Float32x3,
+                            gpu::InputElementFormat::Unorm8x4,
+                        }),
+                },
+            },
+            .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
+            .blendState = gpu::BlendDesc::createNonPremultiplied(),
+            .rasterizerState = *rasterizerDesc,
+            .depthStencilState = *depthStencilDesc,
+            .renderTargetViewFormats = {presentationParameters.backBufferFormat},
+            .depthStencilViewFormat = presentationParameters.depthStencilFormat,
+            .multiSampleMask = std::numeric_limits<u32>::max(),
+        };
 
         auto [pipeline, pipelineErr] = graphicsDevice->createPipelineState(pipelineDesc);
         if (pipelineErr != nullptr) {

@@ -240,32 +240,37 @@ SpritePipelineImpl::initialize(
             return errors::wrap(std::move(psErr), "failed to load pixel shader");
         }
 
-        gpu::PipelineDesc pipelineDesc = {};
-        pipelineDesc.renderTargetViewFormats = {*renderTargetViewFormat};
-        pipelineDesc.depthStencilViewFormat = *depthStencilViewFormat;
-        pipelineDesc.vertexShader = std::move(vertexShader);
-        pipelineDesc.pixelShader = std::move(pixelShader);
-        gpu::InputLayoutBuilder::addVertex(pipelineDesc.inputLayout,
-            0, gpu::InputClassification::PerVertex, 16,
-            {
-                gpu::InputElementFormat::Float32x4,
-            });
-        gpu::InputLayoutBuilder::addVertex(pipelineDesc.inputLayout,
-            1, gpu::InputClassification::PerInstance, 64,
-            {
-                gpu::InputElementFormat::Float32x4,
-                gpu::InputElementFormat::Float32x4,
-                gpu::InputElementFormat::Float32x4,
-                gpu::InputElementFormat::Unorm8x4,
-                gpu::InputElementFormat::Unorm8x4,
-                gpu::InputElementFormat::Unorm8x4,
-                gpu::InputElementFormat::Unorm8x4,
-            });
-        pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::TriangleList;
-        pipelineDesc.blendState = *blendDesc;
-        pipelineDesc.depthStencilState = gpu::DepthStencilDesc::createNone();
-        pipelineDesc.rasterizerState = *rasterizerDesc;
-        pipelineDesc.multiSampleMask = std::numeric_limits<u32>::max();
+        const gpu::PipelineDesc pipelineDesc = {
+            .vertexShader = std::move(vertexShader),
+            .pixelShader = std::move(pixelShader),
+            .inputLayout = gpu::InputLayoutDesc{
+                .vertexBuffers = {
+                    gpu::InputLayoutBuilder::createVertexBufferLayout(
+                        0, gpu::InputClassification::PerVertex, 16,
+                        {
+                            gpu::InputElementFormat::Float32x4,
+                        }),
+                    gpu::InputLayoutBuilder::createVertexBufferLayout(
+                        1, gpu::InputClassification::PerInstance, 64,
+                        {
+                            gpu::InputElementFormat::Float32x4,
+                            gpu::InputElementFormat::Float32x4,
+                            gpu::InputElementFormat::Float32x4,
+                            gpu::InputElementFormat::Unorm8x4,
+                            gpu::InputElementFormat::Unorm8x4,
+                            gpu::InputElementFormat::Unorm8x4,
+                            gpu::InputElementFormat::Unorm8x4,
+                        }),
+                },
+            },
+            .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
+            .blendState = *blendDesc,
+            .rasterizerState = *rasterizerDesc,
+            .depthStencilState = gpu::DepthStencilDesc::createNone(),
+            .renderTargetViewFormats = {*renderTargetViewFormat},
+            .depthStencilViewFormat = *depthStencilViewFormat,
+            .multiSampleMask = std::numeric_limits<u32>::max(),
+        };
 
         auto [pipeline, pipelineErr] = graphicsDevice->createPipelineState(pipelineDesc);
         if (pipelineErr != nullptr) {

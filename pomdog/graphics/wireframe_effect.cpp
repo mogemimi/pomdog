@@ -66,22 +66,27 @@ WireframeEffect::initialize(
         return errors::wrap(std::move(psErr), "failed to load pixel shader for WireframeEffect");
     }
 
-    gpu::PipelineDesc pipelineDesc = {};
-    pipelineDesc.renderTargetViewFormats = {presentationParameters.backBufferFormat};
-    pipelineDesc.depthStencilViewFormat = presentationParameters.depthStencilFormat;
-    pipelineDesc.vertexShader = std::move(vertexShader);
-    pipelineDesc.pixelShader = std::move(pixelShader);
-    gpu::InputLayoutBuilder::addVertex(pipelineDesc.inputLayout,
-        0, gpu::InputClassification::PerVertex, 28,
-        {
-            gpu::InputElementFormat::Float32x3,
-            gpu::InputElementFormat::Float32x4,
-        });
-    pipelineDesc.primitiveTopology = gpu::PrimitiveTopology::LineList;
-    pipelineDesc.blendState = gpu::BlendDesc::createAlphaBlend();
-    pipelineDesc.rasterizerState = gpu::RasterizerDesc::createCullNone();
-    pipelineDesc.depthStencilState = gpu::DepthStencilDesc::createDefault();
-    pipelineDesc.multiSampleMask = std::numeric_limits<u32>::max();
+    const gpu::PipelineDesc pipelineDesc = {
+        .vertexShader = std::move(vertexShader),
+        .pixelShader = std::move(pixelShader),
+        .inputLayout = gpu::InputLayoutDesc{
+            .vertexBuffers = {
+                gpu::InputLayoutBuilder::createVertexBufferLayout(
+                    0, gpu::InputClassification::PerVertex, 28,
+                    {
+                        gpu::InputElementFormat::Float32x3,
+                        gpu::InputElementFormat::Float32x4,
+                    }),
+            },
+        },
+        .primitiveTopology = gpu::PrimitiveTopology::LineList,
+        .blendState = gpu::BlendDesc::createAlphaBlend(),
+        .rasterizerState = gpu::RasterizerDesc::createCullNone(),
+        .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+        .renderTargetViewFormats = {presentationParameters.backBufferFormat},
+        .depthStencilViewFormat = presentationParameters.depthStencilFormat,
+        .multiSampleMask = std::numeric_limits<u32>::max(),
+    };
 
     auto [ps, psStateErr] = graphicsDevice->createPipelineState(pipelineDesc);
     if (psStateErr != nullptr) {

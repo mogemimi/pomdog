@@ -5,6 +5,7 @@
 #include "pomdog/basic/conditional_compilation.h"
 #include "pomdog/basic/export.h"
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/input_element.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <initializer_list>
@@ -17,20 +18,17 @@ class Error;
 
 namespace pomdog::gpu {
 struct InputLayoutDesc;
-enum class InputClassification : u8;
-enum class InputElementFormat : u8;
 } // namespace pomdog::gpu
 
 namespace pomdog::gpu::InputLayoutBuilder {
 
-/// Appends a vertex buffer layout to `desc`.
+/// Returns the layout of a vertex buffer whose elements are packed in order.
 ///
 /// `inputSlot` is the pipeline input slot index; `slotClass` specifies per-vertex
 /// or per-instance feeding; `strideInBytes` is the byte stride of one vertex;
 /// `elements` lists the format of each input attribute within that stride.
-POMDOG_EXPORT void
-addVertex(
-    InputLayoutDesc& desc,
+[[nodiscard]] POMDOG_EXPORT InputBufferLayoutDesc
+createVertexBufferLayout(
     u16 inputSlot,
     InputClassification slotClass,
     u32 strideInBytes,
