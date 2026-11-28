@@ -63,7 +63,7 @@ Mesh3DTest::createPipelineState(BasicEffect::BasicEffectVariant variant)
             .depthBias = 1,
             .slopeScaledDepthBias = 1.0f,
         },
-        .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+        .depthStencilState = gpu::DepthStencilDesc::createReadWriteDepth(),
         .renderTargetViewFormats = {presentationParameters.backBufferFormat},
         .depthStencilViewFormat = presentationParameters.depthStencilFormat,
     };

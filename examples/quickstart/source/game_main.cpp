@@ -156,9 +156,9 @@ GameMain::initialize(const std::shared_ptr<GameHost>& gameHostIn)
             .pixelShader = std::move(pixelShader),
             .inputLayout = inputLayout,
             .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
-            .blendState = gpu::BlendDesc::createDefault(),
-            .rasterizerState = gpu::RasterizerDesc::createDefault(),
-            .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+            .blendState = gpu::BlendDesc::createOpaque(),
+            .rasterizerState = gpu::RasterizerDesc::createCullCounterClockwise(),
+            .depthStencilState = gpu::DepthStencilDesc::createReadWriteDepth(),
             .renderTargetViewFormats = {presentationParameters.backBufferFormat},
             .depthStencilViewFormat = presentationParameters.depthStencilFormat,
         };

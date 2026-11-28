@@ -83,7 +83,7 @@ VoxelModelTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
     if (auto [p, err] = createPrimitivePipeline(
             fs_,
             graphicsDevice_,
-            gpu::DepthStencilDesc::createDefault(),
+            gpu::DepthStencilDesc::createReadWriteDepth(),
             std::nullopt);
         err != nullptr) {
         return errors::wrap(std::move(err), "failed to create PrimitivePipeline");

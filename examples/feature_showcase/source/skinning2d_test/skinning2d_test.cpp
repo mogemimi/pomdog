@@ -186,8 +186,8 @@ Skinning2DTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
                 .inputLayout = std::move(effectDesc.inputLayout),
                 .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
                 .blendState = gpu::BlendDesc::createAlphaBlend(),
-                .rasterizerState = gpu::RasterizerDesc::createDefault(),
-                .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+                .rasterizerState = gpu::RasterizerDesc::createCullCounterClockwise(),
+                .depthStencilState = gpu::DepthStencilDesc::createReadWriteDepth(),
                 .renderTargetViewFormats = {presentationParameters.backBufferFormat},
                 .depthStencilViewFormat = presentationParameters.depthStencilFormat,
             };
