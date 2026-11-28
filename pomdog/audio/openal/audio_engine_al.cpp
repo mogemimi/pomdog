@@ -124,7 +124,7 @@ void AudioEngineAL::update() noexcept
             streamSources_.end());
     }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     errorReporter_.reportPendingErrors("AudioEngineAL::update()");
 #endif
 }

@@ -118,7 +118,7 @@ void DepthStencilStateGL4::applyStencilTest()
 
     glEnable(GL_STENCIL_TEST);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         GLint frontFace;
         glGetIntegerv(GL_FRONT_FACE, &frontFace);

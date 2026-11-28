@@ -13,7 +13,7 @@ namespace pomdog::skeletal2d::detail {
 
 u16 AnimationGraphWeightCollection::addFloat()
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(types_.size() == parameters_.size());
     types_.push_back(AnimationBlendInputType::Float);
 #endif
@@ -25,7 +25,7 @@ u16 AnimationGraphWeightCollection::addFloat()
 
 u16 AnimationGraphWeightCollection::addBool()
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(types_.size() == parameters_.size());
     types_.push_back(AnimationBlendInputType::Bool);
 #endif
@@ -37,7 +37,7 @@ u16 AnimationGraphWeightCollection::addBool()
 
 void AnimationGraphWeightCollection::setValue(u16 index, f32 value)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(types_[index] == AnimationBlendInputType::Float);
 #endif
     POMDOG_ASSERT(index < parameters_.size());
@@ -46,7 +46,7 @@ void AnimationGraphWeightCollection::setValue(u16 index, f32 value)
 
 void AnimationGraphWeightCollection::setValue(u16 index, bool value)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(types_[index] == AnimationBlendInputType::Bool);
 #endif
     POMDOG_ASSERT(index < parameters_.size());
@@ -55,7 +55,7 @@ void AnimationGraphWeightCollection::setValue(u16 index, bool value)
 
 f32 AnimationGraphWeightCollection::getFloatAtIndex(u16 index) const
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(types_[index] == AnimationBlendInputType::Float);
 #endif
     POMDOG_ASSERT(index < parameters_.size());
@@ -64,7 +64,7 @@ f32 AnimationGraphWeightCollection::getFloatAtIndex(u16 index) const
 
 bool AnimationGraphWeightCollection::getBoolAtIndex(u16 index) const
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(types_[index] == AnimationBlendInputType::Bool);
 #endif
     POMDOG_ASSERT(index < parameters_.size());

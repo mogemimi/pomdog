@@ -124,7 +124,7 @@ void setScissorRectImpl(
     [commandEncoder setScissorRect:rect];
 }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
 void checkUnbindingRenderTargetsError(
     const std::vector<std::weak_ptr<Texture>>& renderTargets,
     const std::vector<std::weak_ptr<Texture>>& textures)
@@ -147,7 +147,7 @@ GraphicsContextMetal::GraphicsContextMetal(
 {
     POMDOG_ASSERT(nativeDevice != nullptr);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     backBufferFormat_ = presentationParameters.backBufferFormat;
     backBufferDepthFormat_ = presentationParameters.depthStencilFormat;
 #endif
@@ -162,7 +162,7 @@ GraphicsContextMetal::GraphicsContextMetal(
     // NOTE: Create a new command queue
     commandQueue_ = [nativeDevice newCommandQueue];
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     const auto graphicsCapbilities = getCapabilities();
 
     POMDOG_ASSERT(graphicsCapbilities.SamplerSlotCount > 0);
@@ -257,7 +257,7 @@ void GraphicsContextMetal::draw(
     POMDOG_ASSERT(commandEncoder_ != nullptr);
     POMDOG_ASSERT(vertexCount > 0);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
 #endif
 
@@ -273,7 +273,7 @@ void GraphicsContextMetal::drawIndexed(
     POMDOG_ASSERT(commandEncoder_ != nullptr);
     POMDOG_ASSERT(indexCount > 0);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
 #endif
     const auto indexBufferOffset = startIndexLocation * toIndexByteSize(indexType_);
@@ -295,7 +295,7 @@ void GraphicsContextMetal::drawInstanced(
     POMDOG_ASSERT(vertexCountPerInstance > 0);
     POMDOG_ASSERT(instanceCount > 0);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
 #endif
 
@@ -316,7 +316,7 @@ void GraphicsContextMetal::drawIndexedInstanced(
     POMDOG_ASSERT(indexCountPerInstance > 0);
     POMDOG_ASSERT(instanceCount > 0);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
 #endif
     const auto indexBufferOffset = startIndexLocation * toIndexByteSize(indexType_);
@@ -391,7 +391,7 @@ void GraphicsContextMetal::setPipelineState(const std::shared_ptr<PipelineState>
 
     primitiveType_ = nativePipelineState->getPrimitiveType();
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     // NOTE: Metal rejects a pipeline whose attachment formats differ from the render
     // pass, but reports it only while Metal API validation is enabled.
     POMDOG_ASSERT(nativePipelineState->getAttachmentFormats() == renderPassFormats_);
@@ -412,7 +412,7 @@ void GraphicsContextMetal::setConstantBuffer(
     POMDOG_ASSERT(offset >= 0);
     POMDOG_ASSERT(sizeInBytes > 0);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     static const auto capabilities = getCapabilities();
     POMDOG_ASSERT(index < static_cast<u32>(capabilities.ConstantBufferSlotCount));
 #endif
@@ -448,7 +448,7 @@ void GraphicsContextMetal::setTexture(u32 index)
     POMDOG_ASSERT(index >= 0);
     POMDOG_ASSERT(commandEncoder_ != nullptr);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(!weakTextures_.empty());
     POMDOG_ASSERT(index < static_cast<u32>(weakTextures_.size()));
     weakTextures_[index].reset();
@@ -464,7 +464,7 @@ void GraphicsContextMetal::setTexture(u32 index, const std::shared_ptr<gpu::Text
     POMDOG_ASSERT(index >= 0);
     POMDOG_ASSERT(textureIn);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(!weakTextures_.empty());
     POMDOG_ASSERT(index < static_cast<u32>(weakTextures_.size()));
     weakTextures_[index] = textureIn;
@@ -496,7 +496,7 @@ void GraphicsContextMetal::setTexture(u32 index, const std::shared_ptr<gpu::Text
 
 void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     weakRenderTargets_.clear();
     for (const auto& attachment : renderPass.colorAttachments) {
         weakRenderTargets_.push_back(attachment.texture);
@@ -520,7 +520,7 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
 
     if (useBackBuffer) {
         setColorAttachment(0, targetView_.currentDrawable.texture, firstColor);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
         renderPassFormats_.colors[0] = backBufferFormat_;
         renderPassFormats_.colorCount = 1;
 #endif
@@ -534,7 +534,7 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
             const auto renderTargetMetal = static_down_cast<RenderTarget2DMetal>(attachment.texture.get());
             POMDOG_ASSERT(renderTargetMetal != nullptr);
             setColorAttachment(index, renderTargetMetal->getTexture(), attachment);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
             POMDOG_ASSERT(attachment.texture->getWidth() == firstColor.texture->getWidth());
             POMDOG_ASSERT(attachment.texture->getHeight() == firstColor.texture->getHeight());
             renderPassFormats_.colors[index] = renderTargetMetal->getFormat();
@@ -553,7 +553,7 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
             auto* backBufferPass = targetView_.currentRenderPassDescriptor;
             depthAttachment.texture = backBufferPass.depthAttachment.texture;
             stencilAttachment.texture = backBufferPass.stencilAttachment.texture;
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
             renderPassFormats_.depthStencil = backBufferDepthFormat_;
 #endif
         }
@@ -574,7 +574,7 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
             default:
                 break;
             }
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
             POMDOG_ASSERT(depthStencilBuffer->getWidth() == firstColor.texture->getWidth());
             POMDOG_ASSERT(depthStencilBuffer->getHeight() == firstColor.texture->getHeight());
             renderPassFormats_.depthStencil = depthStencilBuffer->getFormat();

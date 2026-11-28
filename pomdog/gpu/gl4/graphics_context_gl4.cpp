@@ -127,7 +127,7 @@ std::optional<FrameBufferGL4> createFrameBuffer()
 
 void applyTexture2D(int index, const Texture2DObjectGL4& textureObject)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         static const auto MaxCombinedTextureImageUnits = ([] {
             GLint units = 0;
@@ -257,7 +257,7 @@ void validateFrameBuffer(FrameBufferGL4 frameBuffer, GLenum* colorAttachments, G
     POMDOG_ASSERT(colorAttachments != nullptr);
     POMDOG_ASSERT(colorAttachmentCount > 0);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         GLint oldFrameBuffer = 0;
         glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFrameBuffer);
@@ -318,7 +318,7 @@ void invalidateAttachments([[maybe_unused]] std::span<const GLenum> attachments)
 #endif
 }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
 void checkUnbindingRenderTargetsError(
     const std::vector<std::weak_ptr<Texture>>& renderTargets,
     const std::vector<std::weak_ptr<Texture>>& textures)
@@ -366,7 +366,7 @@ GraphicsContextGL4::initialize(
     [[maybe_unused]] std::shared_ptr<pomdog::detail::DiagnosticQueue> diagnostics) noexcept
 {
     POMDOG_ASSERT(diagnostics != nullptr);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     errorReporter_ = ErrorReporterGL4{std::move(diagnostics)};
 #endif
     nativeContext_ = openGLContextIn;
@@ -405,7 +405,7 @@ GraphicsContextGL4::initialize(
     // NOTE: Set default values for graphics context
     setBlendFactor(Vector4{1.0f, 1.0f, 1.0f, 1.0f});
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     auto graphicsCapbilities = this->getCapabilities();
 
     POMDOG_ASSERT(graphicsCapbilities.SamplerSlotCount > 0);
@@ -515,7 +515,7 @@ void GraphicsContextGL4::draw(
     u32 vertexCount,
     u32 startVertexLocation)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -539,7 +539,7 @@ void GraphicsContextGL4::drawIndexed(
     u32 indexCount,
     u32 startIndexLocation)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -573,7 +573,7 @@ void GraphicsContextGL4::drawInstanced(
     u32 startVertexLocation,
     u32 startInstanceLocation)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -616,7 +616,7 @@ void GraphicsContextGL4::drawIndexedInstanced(
     u32 startIndexLocation,
     u32 startInstanceLocation)
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -750,7 +750,7 @@ void GraphicsContextGL4::setConstantBuffer(
     static_assert(std::is_unsigned_v<decltype(index)>, "index must be >= 0");
     static_assert(std::is_unsigned_v<decltype(offset)>, "offset >= 0");
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     static const auto capabilities = getCapabilities();
     POMDOG_ASSERT(index < static_cast<u32>(capabilities.ConstantBufferSlotCount));
 #endif
@@ -772,7 +772,7 @@ void GraphicsContextGL4::setSampler(u32 index, const std::shared_ptr<SamplerStat
     POMDOG_ASSERT(sampler != nullptr);
     static_assert(std::is_unsigned_v<decltype(index)>, "index must be >= 0");
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     static const auto capabilities = getCapabilities();
     POMDOG_ASSERT(index < static_cast<u32>(capabilities.SamplerSlotCount));
 #endif
@@ -789,7 +789,7 @@ void GraphicsContextGL4::setTexture(u32 index)
     POMDOG_ASSERT(index < static_cast<u32>(textures_.size()));
     static_assert(std::is_unsigned_v<decltype(index)>, "index must be >= 0");
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(!weakTextures_.empty());
     POMDOG_ASSERT(index < static_cast<u32>(weakTextures_.size()));
     weakTextures_[index].reset();
@@ -812,7 +812,7 @@ void GraphicsContextGL4::setTexture(u32 index, const std::shared_ptr<gpu::Textur
     POMDOG_ASSERT(index < static_cast<u32>(textures_.size()));
     static_assert(std::is_unsigned_v<decltype(index)>, "index must be >= 0");
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(!weakTextures_.empty());
     POMDOG_ASSERT(index < static_cast<u32>(weakTextures_.size()));
     weakTextures_[index] = textureIn;
@@ -864,7 +864,7 @@ void GraphicsContextGL4::beginRenderPass(const RenderPass& renderPass)
     bool hasStencil = false;
     Rect2D bounds{0, 0, 1, 1};
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     renderPassFormats_ = {};
 #endif
 
@@ -876,7 +876,7 @@ void GraphicsContextGL4::beginRenderPass(const RenderPass& renderPass)
         if (auto device = graphicsDevice_.lock(); device != nullptr) {
             const auto presentationParameters = device->getPresentationParameters();
             bounds = Rect2D{0, 0, presentationParameters.backBufferWidth, presentationParameters.backBufferHeight};
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
             renderPassFormats_.colors[0] = presentationParameters.backBufferFormat;
             renderPassFormats_.colorCount = 1;
             if (useDepthStencil) {
@@ -914,7 +914,7 @@ void GraphicsContextGL4::beginRenderPass(const RenderPass& renderPass)
         validateFrameBuffer(*frameBuffer_, colorAttachments.data(), static_cast<GLsizei>(colorCount));
         bounds = renderTargets_.front()->getBounds();
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
         for (std::size_t index = 0; index < colorCount; ++index) {
             const auto& renderTarget = renderTargets_[index];
             POMDOG_ASSERT(renderTarget->getBounds() == bounds);

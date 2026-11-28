@@ -81,7 +81,7 @@ createVulkanInstance() noexcept
         "VK_LAYER_KHRONOS_validation",
     }};
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     constexpr bool enableValidationLayers = true;
 #else
     constexpr bool enableValidationLayers = false;

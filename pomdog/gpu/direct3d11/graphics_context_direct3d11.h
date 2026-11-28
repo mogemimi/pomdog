@@ -177,7 +177,7 @@ private:
     std::vector<std::shared_ptr<RenderTarget2DDirect3D11>> renderTargets_;
     std::array<bool, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT> discardColor_ = {};
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> discardDepthStencil_;
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     std::vector<std::weak_ptr<Texture>> weakTextures_;
     AttachmentFormats renderPassFormats_;
 #endif

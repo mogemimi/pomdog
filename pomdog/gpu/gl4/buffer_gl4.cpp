@@ -80,7 +80,7 @@ void BufferGL4::getData(
 
     glBindBuffer(bufferTarget_, *bufferObject_);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         GLint bufferSize = 0;
         glGetBufferParameteriv(bufferTarget_, GL_BUFFER_SIZE, &bufferSize);
@@ -107,7 +107,7 @@ void BufferGL4::setData(
 
     glBindBuffer(bufferTarget_, *bufferObject_);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         GLint bufferSize = 0;
         glGetBufferParameteriv(bufferTarget_, GL_BUFFER_SIZE, &bufferSize);

@@ -58,7 +58,7 @@ AudioEngineXAudio2::initialize() noexcept
         comInitialized_ = true;
     }
 
-#if (_WIN32_WINNT < 0x0602 /*_WIN32_WINNT_WIN8*/) && defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if (_WIN32_WINNT < 0x0602 /*_WIN32_WINNT_WIN8*/) && defined(POMDOG_DEBUG_BUILD)
     constexpr UINT32 flags = XAUDIO2_DEBUG_ENGINE;
 #else
     constexpr UINT32 flags = 0;
@@ -68,7 +68,7 @@ AudioEngineXAudio2::initialize() noexcept
         return errors::make("XAudio2Create() failed: " + std::to_string(hr));
     }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         XAUDIO2_DEBUG_CONFIGURATION debugConfig = {};
         debugConfig.TraceMask = XAUDIO2_LOG_ERRORS | XAUDIO2_LOG_WARNINGS;

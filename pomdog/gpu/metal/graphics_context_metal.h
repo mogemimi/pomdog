@@ -28,7 +28,7 @@ namespace pomdog::gpu::detail::metal {
 /// GraphicsContextMetal is the Metal implementation of GraphicsContext.
 class GraphicsContextMetal final : public GraphicsContext {
 private:
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     std::vector<std::weak_ptr<Texture>> weakTextures_;
     std::vector<std::weak_ptr<Texture>> weakRenderTargets_;
     AttachmentFormats renderPassFormats_;

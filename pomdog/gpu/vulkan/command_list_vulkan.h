@@ -68,7 +68,7 @@ private:
     bool isDiscarded_ = false;
     bool descriptorsDirty_ = false;
     bool usesBackBuffer_ = false;
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     RenderPassDescVulkan renderPassDesc_ = {};
 #endif
 

@@ -151,7 +151,7 @@ private:
 
 private:
     std::array<VertexBufferBindingGL4, 8> vertexBuffers_;
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     std::vector<std::weak_ptr<Texture>> weakTextures_;
     std::vector<std::weak_ptr<Texture>> weakRenderTargets_;
     ErrorReporterGL4 errorReporter_;

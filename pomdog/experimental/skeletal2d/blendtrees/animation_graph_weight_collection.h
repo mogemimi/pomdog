@@ -36,7 +36,7 @@ private:
 
     std::vector<Weight> parameters_;
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     std::vector<AnimationBlendInputType> types_;
 #endif
 };

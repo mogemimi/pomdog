@@ -84,11 +84,11 @@ buildInfoQueue(unsafe_ptr<ID3D11Device> nativeDevice) noexcept
     return std::make_tuple(std::move(infoQueue), nullptr);
 }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
 [[nodiscard]] std::unique_ptr<Error>
 checkError(ID3D11InfoQueue* infoQueue) noexcept
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(infoQueue != nullptr);
 #endif
     if (infoQueue == nullptr) {
@@ -136,7 +136,7 @@ buildDevice(
     POMDOG_ASSERT(!device);
 
     UINT createDeviceFlags = 0;
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     createDeviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
 #endif
     // NOTE: supported Direct2D1
@@ -368,7 +368,7 @@ GraphicsDeviceDirect3D11::createBuffer(const BufferDesc& desc, std::span<const u
         return std::make_tuple(nullptr, errors::wrap(std::move(err), "failed to initialize BufferDirect3D11"));
     }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     if (auto err = checkError(infoQueue_.Get()); err != nullptr) {
         return std::make_tuple(nullptr, errors::wrap(std::move(err), "CheckError() failed"));
     }

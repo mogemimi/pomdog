@@ -51,7 +51,7 @@ public:
         static_assert(std::is_convertible<InType, decltype(keys_)>::value, "");
         POMDOG_ASSERT(!keys_.empty());
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
         using CurveKeyType = ParticleCurveKey<T>;
 
         POMDOG_ASSERT(std::is_sorted(std::begin(keys_), std::end(keys_),

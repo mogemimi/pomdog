@@ -87,7 +87,7 @@ chooseMultiSampleSetting(
     }
 }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
 void checkUnbindingRenderTargetsError(
     const std::vector<std::shared_ptr<RenderTarget2DDirect3D11>>& renderTargets,
     const std::vector<std::weak_ptr<Texture>>& textures)
@@ -268,7 +268,7 @@ GraphicsContextDirect3D11::initialize(
     // NOTE: Set default values for graphics context
     setBlendFactor(Vector4{1.0f, 1.0f, 1.0f, 1.0f});
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     auto graphicsCapbilities = getCapabilities();
 
     POMDOG_ASSERT(graphicsCapbilities.SamplerSlotCount > 0);
@@ -297,7 +297,7 @@ void GraphicsContextDirect3D11::executeCommandLists(
     pipelineState_ = nullptr;
     needToApplyPipelineState_ = true;
     textureResourceViews_.fill(nullptr);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     for (auto& texture : weakTextures_) {
         texture.reset();
     }
@@ -389,7 +389,7 @@ void GraphicsContextDirect3D11::draw(
     u32 startVertexLocation)
 {
     POMDOG_ASSERT(deferredContext_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -404,7 +404,7 @@ void GraphicsContextDirect3D11::drawIndexed(
     u32 startIndexLocation)
 {
     POMDOG_ASSERT(deferredContext_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -421,7 +421,7 @@ void GraphicsContextDirect3D11::drawInstanced(
     u32 startInstanceLocation)
 {
     POMDOG_ASSERT(deferredContext_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -442,7 +442,7 @@ void GraphicsContextDirect3D11::drawIndexedInstanced(
     u32 startInstanceLocation)
 {
     POMDOG_ASSERT(deferredContext_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkUnbindingRenderTargetsError(renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
@@ -613,7 +613,7 @@ void GraphicsContextDirect3D11::setTexture(u32 index)
     POMDOG_ASSERT(index < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT);
     POMDOG_ASSERT(index < static_cast<u32>(textureResourceViews_.size()));
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(!weakTextures_.empty());
     POMDOG_ASSERT(index < static_cast<u32>(weakTextures_.size()));
     weakTextures_[index].reset();
@@ -632,7 +632,7 @@ void GraphicsContextDirect3D11::setTexture(u32 index, const std::shared_ptr<gpu:
     POMDOG_ASSERT(index < static_cast<u32>(textureResourceViews_.size()));
     POMDOG_ASSERT(textureIn != nullptr);
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     POMDOG_ASSERT(!weakTextures_.empty());
     POMDOG_ASSERT(index < static_cast<u32>(weakTextures_.size()));
     weakTextures_[index] = textureIn;
@@ -702,7 +702,7 @@ void GraphicsContextDirect3D11::beginRenderPass(const RenderPass& renderPass)
 
     const auto bounds = renderTargets_.front()->getBounds();
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     renderPassFormats_ = {};
     for (const auto& renderTarget : renderTargets_) {
         POMDOG_ASSERT(renderTarget->getBounds() == bounds);

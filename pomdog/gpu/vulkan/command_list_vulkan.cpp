@@ -105,7 +105,7 @@ makeDepthStencilAttachment(const DepthStencilAttachment& attachment, VkFormat fo
     return result;
 }
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
 void checkPipelineAttachmentFormats(
     const PipelineStateVulkan* pipelineState,
     const RenderPassDescVulkan& renderPassDesc)
@@ -263,7 +263,7 @@ void CommandListVulkan::draw(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
 
@@ -287,7 +287,7 @@ void CommandListVulkan::drawIndexed(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
 
@@ -314,7 +314,7 @@ void CommandListVulkan::drawInstanced(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
 
@@ -340,7 +340,7 @@ void CommandListVulkan::drawIndexedInstanced(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
 
@@ -533,7 +533,7 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
     vkCmdBeginRenderPass(commandBuffer_, &info, VK_SUBPASS_CONTENTS_INLINE);
     isInRenderPass_ = true;
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     renderPassDesc_ = desc;
 #endif
 

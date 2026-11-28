@@ -44,7 +44,7 @@ RasterizerStateGL4::initialize(const RasterizerDesc& descriptor) noexcept
 
 void RasterizerStateGL4::apply()
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         GLint frontFace;
         glGetIntegerv(GL_FRONT_FACE, &frontFace);

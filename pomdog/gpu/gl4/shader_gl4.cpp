@@ -23,7 +23,7 @@ namespace {
 [[nodiscard]] std::tuple<std::optional<GLuint>, std::unique_ptr<Error>>
 compileShader(std::span<const u8> source, GLenum pipelineStage) noexcept
 {
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
     {
         const auto validPipelineStage = (pipelineStage == GL_VERTEX_SHADER)
 #ifdef GL_FRAGMENT_SHADER

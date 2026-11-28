@@ -51,7 +51,7 @@ public:
         std::source_location location = std::source_location::current()) noexcept;
 };
 
-#if defined(POMDOG_DEBUG_BUILD) && !defined(NDEBUG)
+#if defined(POMDOG_DEBUG_BUILD)
 #define POMDOG_CHECK_ERROR_GL4(reporter, name) \
     (reporter).reportPendingErrors(name)
 #else
