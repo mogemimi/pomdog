@@ -273,7 +273,7 @@ BillboardBatchEffectImpl::initialize(
         blendDesc = gpu::BlendDesc::createNonPremultiplied();
     }
     if (!depthStencilDesc) {
-        depthStencilDesc = gpu::DepthStencilDesc::createDefault();
+        depthStencilDesc = gpu::DepthStencilDesc::createReadWriteDepth();
     }
     if (!rasterizerDesc) {
         rasterizerDesc = gpu::RasterizerDesc::createCullNone();

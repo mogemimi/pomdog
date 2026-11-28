@@ -82,7 +82,7 @@ WireframeEffect::initialize(
         .primitiveTopology = gpu::PrimitiveTopology::LineList,
         .blendState = gpu::BlendDesc::createAlphaBlend(),
         .rasterizerState = gpu::RasterizerDesc::createCullNone(),
-        .depthStencilState = gpu::DepthStencilDesc::createDefault(),
+        .depthStencilState = gpu::DepthStencilDesc::createReadWriteDepth(),
         .renderTargetViewFormats = {presentationParameters.backBufferFormat},
         .depthStencilViewFormat = presentationParameters.depthStencilFormat,
         .multiSampleMask = std::numeric_limits<u32>::max(),

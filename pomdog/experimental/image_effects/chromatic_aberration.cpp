@@ -70,7 +70,7 @@ ChromaticAberration::initialize(
         },
         .primitiveTopology = gpu::PrimitiveTopology::TriangleList,
         .blendState = gpu::BlendDesc::createOpaque(),
-        .rasterizerState = gpu::RasterizerDesc::createDefault(),
+        .rasterizerState = gpu::RasterizerDesc::createCullCounterClockwise(),
         .depthStencilState = gpu::DepthStencilDesc::createNone(),
         .renderTargetViewFormats = {presentationParameters.backBufferFormat},
         .depthStencilViewFormat = presentationParameters.depthStencilFormat,
