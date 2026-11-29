@@ -374,21 +374,25 @@ void MultiRenderTargetTest::draw()
                 gpu::ColorAttachment{
                     .texture = renderTargetAlbedo_,
                     .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
                     .clearValue = Color::createCornflowerBlue().toVector4(),
                 },
                 gpu::ColorAttachment{
                     .texture = renderTargetNormal_,
                     .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
                     .clearValue = Vector4{0.0f, 0.0f, 1.0f, 1.0f},
                 },
                 gpu::ColorAttachment{
                     .texture = renderTargetDepth_,
                     .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
                     .clearValue = Vector4{0.0f, 0.0f, 0.0f, 1.0f},
                 },
                 gpu::ColorAttachment{
                     .texture = renderTargetLighting_,
                     .loadOp = gpu::AttachmentLoadOp::Clear,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
                     .clearValue = Color::createCornflowerBlue().toVector4(),
                 },
             },
@@ -402,15 +406,32 @@ void MultiRenderTargetTest::draw()
         gpu::Viewport viewport = {0, 0, renderTargetAlbedo_->getWidth(), renderTargetAlbedo_->getHeight()};
         commandList_->beginRenderPass({
             .colorAttachments = {
-                gpu::ColorAttachment{.texture = renderTargetAlbedo_},
-                gpu::ColorAttachment{.texture = renderTargetNormal_},
-                gpu::ColorAttachment{.texture = renderTargetDepth_},
-                gpu::ColorAttachment{.texture = renderTargetLighting_},
+                gpu::ColorAttachment{
+                    .texture = renderTargetAlbedo_,
+                    .loadOp = gpu::AttachmentLoadOp::Load,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
+                },
+                gpu::ColorAttachment{
+                    .texture = renderTargetNormal_,
+                    .loadOp = gpu::AttachmentLoadOp::Load,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
+                },
+                gpu::ColorAttachment{
+                    .texture = renderTargetDepth_,
+                    .loadOp = gpu::AttachmentLoadOp::Load,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
+                },
+                gpu::ColorAttachment{
+                    .texture = renderTargetLighting_,
+                    .loadOp = gpu::AttachmentLoadOp::Load,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
+                },
             },
             .depthStencilAttachment = gpu::DepthStencilAttachment{
                 .texture = depthStencilBuffer_,
                 .depthLoadOp = gpu::AttachmentLoadOp::Clear,
                 .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+                .depthClearValue = 1.0f,
                 .stencilLoadOp = gpu::AttachmentLoadOp::Discard,
                 .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
             },
@@ -437,7 +458,9 @@ void MultiRenderTargetTest::draw()
 
         commandList_->beginRenderPass({
             .colorAttachments = {gpu::ColorAttachment{
+                .texture = graphicsDevice_->getBackBuffer(),
                 .loadOp = gpu::AttachmentLoadOp::Clear,
+                .storeOp = gpu::AttachmentStoreOp::Store,
                 .clearValue = Color::createCornflowerBlue().toVector4(),
             }},
             .viewport = viewport,

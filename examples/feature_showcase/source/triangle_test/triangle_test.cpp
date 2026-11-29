@@ -7,6 +7,7 @@
 #include "pomdog/gpu/buffer_usage.h"
 #include "pomdog/gpu/command_list.h"
 #include "pomdog/gpu/command_queue.h"
+#include "pomdog/gpu/depth_stencil_buffer.h"
 #include "pomdog/gpu/depth_stencil_desc.h"
 #include "pomdog/gpu/graphics_device.h"
 #include "pomdog/gpu/input_classification.h"
@@ -18,6 +19,7 @@
 #include "pomdog/gpu/primitive_topology.h"
 #include "pomdog/gpu/rasterizer_desc.h"
 #include "pomdog/gpu/render_pass.h"
+#include "pomdog/gpu/render_target2d.h"
 #include "pomdog/gpu/shader_pipeline_stage.h"
 #include "pomdog/gpu/vertex_buffer.h"
 #include "pomdog/gpu/viewport.h"
@@ -167,12 +169,19 @@ void TriangleTest::draw()
     commandList_->reset();
     commandList_->beginRenderPass({
         .colorAttachments = {gpu::ColorAttachment{
+            .texture = graphicsDevice_->getBackBuffer(),
             .loadOp = gpu::AttachmentLoadOp::Clear,
+            .storeOp = gpu::AttachmentStoreOp::Store,
             .clearValue = Color::createCornflowerBlue().toVector4(),
         }},
         .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .texture = graphicsDevice_->getBackBufferDepthStencil(),
             .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+            .depthClearValue = 1.0f,
             .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+            .stencilClearValue = 0,
         },
         .viewport = viewport,
         .scissorRect = viewport.getBounds(),

@@ -169,12 +169,19 @@ void Texture2DLoaderTest::draw()
     commandList_->reset();
     commandList_->beginRenderPass({
         .colorAttachments = {gpu::ColorAttachment{
+            .texture = graphicsDevice_->getBackBuffer(),
             .loadOp = gpu::AttachmentLoadOp::Clear,
+            .storeOp = gpu::AttachmentStoreOp::Store,
             .clearValue = Color::createCornflowerBlue().toVector4(),
         }},
         .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .texture = graphicsDevice_->getBackBufferDepthStencil(),
             .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+            .depthClearValue = 1.0f,
             .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+            .stencilClearValue = 0,
         },
         .viewport = viewport,
         .scissorRect = viewport.getBounds(),

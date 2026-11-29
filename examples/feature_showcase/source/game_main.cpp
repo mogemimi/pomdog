@@ -481,13 +481,20 @@ void GameMain::drawMenu()
     commandList_->reset();
     commandList_->beginRenderPass({
         .colorAttachments = {gpu::ColorAttachment{
+            .texture = graphicsDevice_->getBackBuffer(),
             // NOTE: Draw the menu over the sub game's output when one is running.
             .loadOp = subGame_ ? gpu::AttachmentLoadOp::Load : gpu::AttachmentLoadOp::Clear,
+            .storeOp = gpu::AttachmentStoreOp::Store,
             .clearValue = Color{60, 60, 60, 255}.toVector4(),
         }},
         .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .texture = graphicsDevice_->getBackBufferDepthStencil(),
             .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+            .depthClearValue = 1.0f,
             .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+            .stencilClearValue = 0,
         },
         .viewport = viewport,
         .scissorRect = viewport.getBounds(),

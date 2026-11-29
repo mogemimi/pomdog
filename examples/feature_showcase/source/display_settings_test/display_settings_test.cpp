@@ -324,12 +324,19 @@ void DisplaySettingsTest::draw()
     commandList_->reset();
     commandList_->beginRenderPass({
         .colorAttachments = {gpu::ColorAttachment{
+            .texture = graphicsDevice_->getBackBuffer(),
             .loadOp = gpu::AttachmentLoadOp::Clear,
+            .storeOp = gpu::AttachmentStoreOp::Store,
             .clearValue = Color::createCornflowerBlue().toVector4(),
         }},
         .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .texture = graphicsDevice_->getBackBufferDepthStencil(),
             .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+            .depthClearValue = 1.0f,
             .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+            .stencilClearValue = 0,
         },
         .viewport = viewport,
         .scissorRect = viewport.getBounds(),
@@ -355,7 +362,20 @@ void DisplaySettingsTest::draw()
 
     // NOTE: Draw the panel over the scene.
     commandList_->beginRenderPass({
-        .depthStencilAttachment = gpu::DepthStencilAttachment{},
+        .colorAttachments = {gpu::ColorAttachment{
+            .texture = graphicsDevice_->getBackBuffer(),
+            .loadOp = gpu::AttachmentLoadOp::Load,
+            .storeOp = gpu::AttachmentStoreOp::Store,
+        }},
+        .depthStencilAttachment = gpu::DepthStencilAttachment{
+            .texture = graphicsDevice_->getBackBufferDepthStencil(),
+            .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+            .depthClearValue = 1.0f,
+            .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+            .stencilClearValue = 0,
+        },
         .viewport = viewport,
         .scissorRect = viewport.getBounds(),
     });

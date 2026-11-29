@@ -18,6 +18,7 @@
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <algorithm>
 #include <cstring>
+#include <optional>
 #include <utility>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
@@ -43,6 +44,8 @@ PostProcessCompositor::initialize(
     }
 
     auto presentationParameters = graphicsDevice->getPresentationParameters();
+    backBuffer_ = graphicsDevice->getBackBuffer();
+    backBufferDepthStencil_ = graphicsDevice->getBackBufferDepthStencil();
 
     POMDOG_ASSERT(presentationParameters.backBufferWidth > 0);
     POMDOG_ASSERT(presentationParameters.backBufferHeight > 0);
@@ -232,8 +235,26 @@ void PostProcessCompositor::draw(
 
         bool isLast = (index + 1) >= imageEffects_.size();
         if (isLast) {
+            // NOTE: The effect pipelines use the back buffer's depth-stencil format, so the
+            // last pass attaches that buffer when it exists, without using its contents.
+            // Loading the back buffer keeps what the caller drew outside the viewport.
+            std::optional<gpu::DepthStencilAttachment> depthStencil;
+            if (backBufferDepthStencil_ != nullptr) {
+                depthStencil = gpu::DepthStencilAttachment{
+                    .texture = backBufferDepthStencil_,
+                    .depthLoadOp = gpu::AttachmentLoadOp::Discard,
+                    .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+                    .stencilLoadOp = gpu::AttachmentLoadOp::Discard,
+                    .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+                };
+            }
             commandList.beginRenderPass({
-                .depthStencilAttachment = gpu::DepthStencilAttachment{},
+                .colorAttachments = {gpu::ColorAttachment{
+                    .texture = backBuffer_,
+                    .loadOp = gpu::AttachmentLoadOp::Load,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
+                }},
+                .depthStencilAttachment = std::move(depthStencil),
                 .viewport = gpu::Viewport{viewport_},
                 .scissorRect = viewport_,
             });
@@ -249,6 +270,7 @@ void PostProcessCompositor::draw(
                 .colorAttachments = {gpu::ColorAttachment{
                     .texture = writeTarget,
                     .loadOp = gpu::AttachmentLoadOp::Discard,
+                    .storeOp = gpu::AttachmentStoreOp::Store,
                 }},
                 .depthStencilAttachment = gpu::DepthStencilAttachment{
                     .texture = depthStencilBuffer_,

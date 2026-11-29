@@ -433,12 +433,17 @@ void GameMain::draw()
         .colorAttachments = {gpu::ColorAttachment{
             .texture = renderTarget_,
             .loadOp = gpu::AttachmentLoadOp::Clear,
+            .storeOp = gpu::AttachmentStoreOp::Store,
             .clearValue = backgroundColor.toVector4(),
         }},
         .depthStencilAttachment = gpu::DepthStencilAttachment{
             .texture = depthStencilBuffer_,
             .depthLoadOp = gpu::AttachmentLoadOp::Clear,
+            .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+            .depthClearValue = 1.0f,
             .stencilLoadOp = gpu::AttachmentLoadOp::Clear,
+            .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+            .stencilClearValue = 0,
         },
         .viewport = viewport,
         .scissorRect = viewport.getBounds(),

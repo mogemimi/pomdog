@@ -36,6 +36,8 @@ private:
     std::vector<std::shared_ptr<ImageEffectBase>> imageEffects_;
     std::array<std::shared_ptr<gpu::RenderTarget2D>, 2> renderTargets_;
     std::shared_ptr<gpu::DepthStencilBuffer> depthStencilBuffer_;
+    std::shared_ptr<gpu::RenderTarget2D> backBuffer_;
+    std::shared_ptr<gpu::DepthStencilBuffer> backBufferDepthStencil_;
     std::shared_ptr<gpu::ConstantBuffer> constantBuffer_;
     ScreenQuad screenQuad_;
     Rect2D viewport_;
