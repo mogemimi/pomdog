@@ -39,6 +39,10 @@ public:
     virtual void updateGPUResources() = 0;
 
     /// Applies the image effect to the given source render target.
+    ///
+    /// The compositor then draws a full-screen quad. The effect must write every pixel
+    /// without blending with the destination or testing depth and stencil, because an
+    /// intermediate target starts with undefined color, depth, and stencil contents.
     virtual void apply(
         gpu::CommandList& commandList,
         const std::shared_ptr<gpu::RenderTarget2D>& source,

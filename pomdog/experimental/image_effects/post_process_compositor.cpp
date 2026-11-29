@@ -240,9 +240,23 @@ void PostProcessCompositor::draw(
         }
         else {
             POMDOG_ASSERT(currentSource != writeTarget);
+            POMDOG_ASSERT(writeTarget->getWidth() == viewport_.width);
+            POMDOG_ASSERT(writeTarget->getHeight() == viewport_.height);
+
+            // NOTE: The screen quad overwrites the entire intermediate target, so the pass
+            // needs neither its previous color nor any depth or stencil contents.
             commandList.beginRenderPass({
-                .colorAttachments = {gpu::ColorAttachment{.texture = writeTarget}},
-                .depthStencilAttachment = gpu::DepthStencilAttachment{.texture = depthStencilBuffer_},
+                .colorAttachments = {gpu::ColorAttachment{
+                    .texture = writeTarget,
+                    .loadOp = gpu::AttachmentLoadOp::Discard,
+                }},
+                .depthStencilAttachment = gpu::DepthStencilAttachment{
+                    .texture = depthStencilBuffer_,
+                    .depthLoadOp = gpu::AttachmentLoadOp::Discard,
+                    .depthStoreOp = gpu::AttachmentStoreOp::Discard,
+                    .stencilLoadOp = gpu::AttachmentLoadOp::Discard,
+                    .stencilStoreOp = gpu::AttachmentStoreOp::Discard,
+                },
                 .viewport = gpu::Viewport{viewport_},
                 .scissorRect = viewport_,
             });
