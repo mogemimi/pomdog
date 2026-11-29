@@ -1,6 +1,7 @@
 // Copyright mogemimi. Distributed under the MIT license.
 
 #include "pomdog/gpu/vulkan/command_list_vulkan.h"
+#include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/backends/render_pass_helper.h"
 #include "pomdog/gpu/constant_buffer.h"
 #include "pomdog/gpu/index_buffer.h"
@@ -397,8 +398,13 @@ VkResult CommandListVulkan::getOrCreateFramebuffer(
 
 void CommandListVulkan::beginRenderPass(RenderPass renderPass)
 {
+    // NOTE: Depth-only passes are not supported yet, so slot zero needs a texture.
+    POMDOG_ASSERT(renderPass.colorAttachments.front().texture != nullptr);
+    POMDOG_ASSERT(!renderPass.depthStencilAttachment.has_value() || (renderPass.depthStencilAttachment->texture != nullptr));
+
     // NOTE: Color attachments after the first null texture are ignored.
     POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));
+    POMDOG_ASSERT(RenderPassHelper::hasValidBackBufferAttachments(renderPass));
 
     if (isDiscarded_) {
         return;
@@ -416,9 +422,9 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
         return;
     }
 
-    const bool useBackBuffer = (renderPass.colorAttachments.front().texture == nullptr);
+    const bool useBackBuffer = isBackBuffer(renderPass.colorAttachments.front().texture.get());
     const auto& depthStencilAttachment = renderPass.depthStencilAttachment;
-    POMDOG_ASSERT(!depthStencilAttachment.has_value() || (useBackBuffer == (depthStencilAttachment->texture == nullptr)));
+    POMDOG_ASSERT(!depthStencilAttachment.has_value() || (useBackBuffer == isBackBufferDepthStencil(depthStencilAttachment->texture.get())));
 
     RenderPassDescVulkan desc;
     VkExtent2D extent = {};

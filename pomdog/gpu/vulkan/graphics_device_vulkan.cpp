@@ -4,6 +4,7 @@
 #include "pomdog/basic/conditional_compilation.h"
 #include "pomdog/basic/platform.h"
 #include "pomdog/basic/version.h"
+#include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/backends/buffer_helper.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/shader_compile_options.h"
@@ -255,6 +256,7 @@ private:
     u32 graphicsQueueFamilyIndex_ = 0;
     unsafe_ptr<SwapChainVulkan> swapChain_ = nullptr;
     PresentationParameters presentationParams_ = {};
+    BackBufferAttachments backBufferAttachments_ = {};
     GraphicsDeviceInfo deviceInfo_ = {};
 
 public:
@@ -273,6 +275,12 @@ public:
 
     [[nodiscard]] PresentationParameters
     getPresentationParameters() const noexcept override;
+
+    [[nodiscard]] std::shared_ptr<RenderTarget2D>
+    getBackBuffer() const noexcept override;
+
+    [[nodiscard]] std::shared_ptr<DepthStencilBuffer>
+    getBackBufferDepthStencil() const noexcept override;
 
     [[nodiscard]] std::tuple<std::shared_ptr<CommandList>, std::unique_ptr<Error>>
     createCommandList() noexcept override;
@@ -484,6 +492,18 @@ GraphicsDeviceInfo GraphicsDeviceVulkanImpl::getDeviceInfo() const noexcept
 PresentationParameters GraphicsDeviceVulkanImpl::getPresentationParameters() const noexcept
 {
     return presentationParams_;
+}
+
+std::shared_ptr<RenderTarget2D>
+GraphicsDeviceVulkanImpl::getBackBuffer() const noexcept
+{
+    return backBufferAttachments_.getRenderTarget();
+}
+
+std::shared_ptr<DepthStencilBuffer>
+GraphicsDeviceVulkanImpl::getBackBufferDepthStencil() const noexcept
+{
+    return backBufferAttachments_.getDepthStencil();
 }
 
 std::tuple<std::shared_ptr<CommandList>, std::unique_ptr<Error>>
@@ -968,6 +988,7 @@ void GraphicsDeviceVulkanImpl::setSwapChain(unsafe_ptr<SwapChainVulkan> swapChai
 void GraphicsDeviceVulkanImpl::setPresentationParameters(const PresentationParameters& params) noexcept
 {
     presentationParams_ = params;
+    backBufferAttachments_.configure(presentationParams_);
 }
 
 } // namespace

@@ -110,6 +110,8 @@ target_sources(pomdog_gpu PRIVATE
     # NOTE: gpu/backends
     ${POMDOG_SRC_DIR}/gpu/backends/attachment_formats.cpp
     ${POMDOG_SRC_DIR}/gpu/backends/attachment_formats.h
+    ${POMDOG_SRC_DIR}/gpu/backends/back_buffer.cpp
+    ${POMDOG_SRC_DIR}/gpu/backends/back_buffer.h
     ${POMDOG_SRC_DIR}/gpu/backends/buffer_helper.cpp
     ${POMDOG_SRC_DIR}/gpu/backends/buffer_helper.h
     ${POMDOG_SRC_DIR}/gpu/backends/command_list_immediate.cpp

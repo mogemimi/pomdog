@@ -5,6 +5,7 @@
 #include "pomdog/basic/platform.h"
 #include "pomdog/basic/types.h"
 #include "pomdog/basic/unreachable.h"
+#include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/backends/buffer_helper.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
@@ -858,10 +859,11 @@ void GraphicsContextGL4::beginRenderPass(const RenderPass& renderPass)
 {
     POMDOG_ASSERT(renderTargets_.front() == nullptr);
 
-    const bool useBackBuffer = (renderPass.colorAttachments.front().texture == nullptr);
+    POMDOG_ASSERT(renderPass.colorAttachments.front().texture != nullptr);
+    const bool useBackBuffer = isBackBuffer(renderPass.colorAttachments.front().texture.get());
     const auto& depthStencilAttachment = renderPass.depthStencilAttachment;
     const bool useDepthStencil = depthStencilAttachment.has_value();
-    POMDOG_ASSERT(!useDepthStencil || (useBackBuffer == (depthStencilAttachment->texture == nullptr)));
+    POMDOG_ASSERT(!useDepthStencil || (useBackBuffer == isBackBufferDepthStencil(depthStencilAttachment->texture.get())));
 
     // NOTE: The default framebuffer keeps its depth and stencil storage, so a pass
     // without a depth-stencil attachment disables the tests instead.

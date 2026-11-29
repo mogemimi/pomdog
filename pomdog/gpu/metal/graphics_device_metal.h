@@ -3,6 +3,7 @@
 #pragma once
 
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/graphics_device.h"
 #include "pomdog/gpu/graphics_device_info.h"
 #include "pomdog/gpu/presentation_parameters.h"
@@ -25,6 +26,7 @@ class GraphicsDeviceMetal final : public GraphicsDevice {
 private:
     id<MTLDevice> device_ = nullptr;
     PresentationParameters presentationParameters_ = {};
+    BackBufferAttachments backBufferAttachments_ = {};
     GraphicsDeviceInfo deviceInfo_ = {};
     std::shared_ptr<const FrameCounter> frameCounter_;
 
@@ -48,6 +50,14 @@ public:
     /// Gets the presentation parameters.
     PresentationParameters
     getPresentationParameters() const noexcept override;
+
+    /// Returns the render target that stands for the back buffer in render passes.
+    [[nodiscard]] std::shared_ptr<RenderTarget2D>
+    getBackBuffer() const noexcept override;
+
+    /// Returns the depth-stencil buffer that goes with the back buffer, or null.
+    [[nodiscard]] std::shared_ptr<DepthStencilBuffer>
+    getBackBufferDepthStencil() const noexcept override;
 
     /// Creates a graphics command list.
     std::tuple<std::shared_ptr<CommandList>, std::unique_ptr<Error>>

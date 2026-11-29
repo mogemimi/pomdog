@@ -68,6 +68,18 @@ public:
     [[nodiscard]] virtual PresentationParameters
     getPresentationParameters() const noexcept = 0;
 
+    /// Returns the render target that stands for the back buffer in render passes.
+    ///
+    /// The same object serves every frame and follows the size of the back buffer.
+    /// It cannot be sampled or read back.
+    [[nodiscard]] virtual std::shared_ptr<RenderTarget2D>
+    getBackBuffer() const noexcept = 0;
+
+    /// Returns the depth-stencil buffer that goes with the back buffer, or null when
+    /// the presentation parameters have no depth-stencil format.
+    [[nodiscard]] virtual std::shared_ptr<DepthStencilBuffer>
+    getBackBufferDepthStencil() const noexcept = 0;
+
     /// Creates a buffer resource without initial data.
     [[nodiscard]] virtual std::tuple<std::shared_ptr<Buffer>, std::unique_ptr<Error>>
     createBuffer(const BufferDesc& desc) noexcept = 0;

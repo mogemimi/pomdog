@@ -2,6 +2,7 @@
 
 #include "pomdog/gpu/metal/graphics_context_metal.h"
 #include "pomdog/basic/unreachable.h"
+#include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
 #include "pomdog/gpu/index_buffer.h"
@@ -508,7 +509,8 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
     POMDOG_ASSERT(renderPassDescriptor != nullptr);
 
     const auto& firstColor = renderPass.colorAttachments.front();
-    const bool useBackBuffer = (firstColor.texture == nullptr);
+    POMDOG_ASSERT(firstColor.texture != nullptr);
+    const bool useBackBuffer = isBackBuffer(firstColor.texture.get());
 
     const auto setColorAttachment = [&](NSUInteger index, id<MTLTexture> texture, const ColorAttachment& attachment) {
         auto* nativeAttachment = renderPassDescriptor.colorAttachments[index];
@@ -545,11 +547,11 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
     }
 
     if (const auto& attachment = renderPass.depthStencilAttachment; attachment.has_value()) {
-        POMDOG_ASSERT(useBackBuffer == (attachment->texture == nullptr));
+        POMDOG_ASSERT(useBackBuffer == isBackBufferDepthStencil(attachment->texture.get()));
         auto* depthAttachment = renderPassDescriptor.depthAttachment;
         auto* stencilAttachment = renderPassDescriptor.stencilAttachment;
 
-        if (attachment->texture == nullptr) {
+        if (useBackBuffer) {
             auto* backBufferPass = targetView_.currentRenderPassDescriptor;
             depthAttachment.texture = backBufferPass.depthAttachment.texture;
             stencilAttachment.texture = backBufferPass.stencilAttachment.texture;

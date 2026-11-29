@@ -2,6 +2,7 @@
 
 #include "pomdog/gpu/direct3d11/graphics_context_direct3d11.h"
 #include "pomdog/basic/conditional_compilation.h"
+#include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
 #include "pomdog/gpu/backends/surface_format_helper.h"
@@ -662,7 +663,8 @@ void GraphicsContextDirect3D11::setTexture(u32 index, const std::shared_ptr<gpu:
 void GraphicsContextDirect3D11::beginRenderPass(const RenderPass& renderPass)
 {
     POMDOG_ASSERT(deferredContext_);
-    const bool useBackBuffer = (renderPass.colorAttachments.front().texture == nullptr);
+    POMDOG_ASSERT(renderPass.colorAttachments.front().texture != nullptr);
+    const bool useBackBuffer = isBackBuffer(renderPass.colorAttachments.front().texture.get());
 
     renderTargets_.clear();
     if (useBackBuffer) {
@@ -690,8 +692,8 @@ void GraphicsContextDirect3D11::beginRenderPass(const RenderPass& renderPass)
 
     std::shared_ptr<DepthStencilBufferDirect3D11> depthStencil;
     if (const auto& attachment = renderPass.depthStencilAttachment; attachment.has_value()) {
-        POMDOG_ASSERT(useBackBuffer == (attachment->texture == nullptr));
-        if (attachment->texture == nullptr) {
+        POMDOG_ASSERT(useBackBuffer == isBackBufferDepthStencil(attachment->texture.get()));
+        if (useBackBuffer) {
             depthStencil = backBufferDepthStencil_;
         }
         else {

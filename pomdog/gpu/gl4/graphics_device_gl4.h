@@ -4,6 +4,7 @@
 
 #include "pomdog/basic/conditional_compilation.h"
 #include "pomdog/basic/types.h"
+#include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/gl4/error_checker.h"
 #include "pomdog/gpu/graphics_device.h"
 #include "pomdog/gpu/graphics_device_info.h"
@@ -24,6 +25,7 @@ namespace pomdog::gpu::detail::gl4 {
 class GraphicsDeviceGL4 final : public GraphicsDevice {
 private:
     PresentationParameters presentationParameters_ = {};
+    BackBufferAttachments backBufferAttachments_ = {};
     GraphicsDeviceInfo deviceInfo_;
     ErrorReporterGL4 errorReporter_;
 
@@ -53,6 +55,14 @@ public:
     /// Gets the presentation parameters.
     [[nodiscard]] PresentationParameters
     getPresentationParameters() const noexcept override;
+
+    /// Returns the render target that stands for the back buffer in render passes.
+    [[nodiscard]] std::shared_ptr<RenderTarget2D>
+    getBackBuffer() const noexcept override;
+
+    /// Returns the depth-stencil buffer that goes with the back buffer, or null.
+    [[nodiscard]] std::shared_ptr<DepthStencilBuffer>
+    getBackBufferDepthStencil() const noexcept override;
 
     /// Creates a graphics command list.
     [[nodiscard]] std::tuple<std::shared_ptr<CommandList>, std::unique_ptr<Error>>

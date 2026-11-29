@@ -297,6 +297,7 @@ GraphicsDeviceDirect3D11::initialize(const PresentationParameters& presentationP
     driverType_ = D3D_DRIVER_TYPE_NULL;
     featureLevel_ = D3D_FEATURE_LEVEL_11_1;
     presentationParameters_ = presentationParametersIn;
+    backBufferAttachments_.configure(presentationParameters_);
 
     if (auto err = adapters_.enumAdapters(); err != nullptr) {
         return errors::wrap(std::move(err), "failed to enumerate adapters");
@@ -340,6 +341,18 @@ PresentationParameters
 GraphicsDeviceDirect3D11::getPresentationParameters() const noexcept
 {
     return presentationParameters_;
+}
+
+std::shared_ptr<RenderTarget2D>
+GraphicsDeviceDirect3D11::getBackBuffer() const noexcept
+{
+    return backBufferAttachments_.getRenderTarget();
+}
+
+std::shared_ptr<DepthStencilBuffer>
+GraphicsDeviceDirect3D11::getBackBufferDepthStencil() const noexcept
+{
+    return backBufferAttachments_.getDepthStencil();
 }
 
 std::tuple<std::shared_ptr<CommandList>, std::unique_ptr<Error>>
@@ -775,6 +788,7 @@ void GraphicsDeviceDirect3D11::clientSizeChanged(i32 width, i32 height)
 {
     presentationParameters_.backBufferWidth = width;
     presentationParameters_.backBufferHeight = height;
+    backBufferAttachments_.configure(presentationParameters_);
 }
 
 } // namespace pomdog::gpu::detail::direct3d11

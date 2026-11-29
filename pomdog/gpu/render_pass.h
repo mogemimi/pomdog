@@ -44,12 +44,12 @@ enum class AttachmentStoreOp : u8 {
 
 /// ColorAttachment describes a color attachment of a render pass.
 struct ColorAttachment final {
-    /// The render target that the pass draws into.
-    /// A null texture in slot zero selects the back buffer. In any later slot, it ends the attachment list.
+    /// The render target that the pass draws into, such as GraphicsDevice::getBackBuffer().
+    /// A null texture ends the attachment list, and slot zero needs a texture.
     std::shared_ptr<Texture> texture = nullptr;
 
     /// How the pass initializes the attachment.
-    AttachmentLoadOp loadOp = AttachmentLoadOp::Load;
+    AttachmentLoadOp loadOp = AttachmentLoadOp::Clear;
 
     /// Whether the pass keeps its result.
     AttachmentStoreOp storeOp = AttachmentStoreOp::Store;
@@ -60,26 +60,25 @@ struct ColorAttachment final {
 
 /// DepthStencilAttachment describes the depth and stencil attachment of a render pass.
 struct DepthStencilAttachment final {
-    /// The depth-stencil buffer that the pass uses.
-    /// A null texture selects the back buffer's depth-stencil buffer and must be used exactly when
-    /// color slot zero selects the back buffer. The pass then has no depth or stencil if the back
-    /// buffer was created without a depth-stencil format.
+    /// The depth-stencil buffer that the pass uses. GraphicsDevice::getBackBufferDepthStencil()
+    /// goes only with GraphicsDevice::getBackBuffer(), and an offscreen buffer goes only with
+    /// offscreen render targets.
     std::shared_ptr<Texture> texture = nullptr;
 
     /// How the pass initializes the depth aspect.
-    AttachmentLoadOp depthLoadOp = AttachmentLoadOp::Load;
+    AttachmentLoadOp depthLoadOp = AttachmentLoadOp::Clear;
 
     /// Whether the pass keeps the depth aspect.
-    AttachmentStoreOp depthStoreOp = AttachmentStoreOp::Store;
+    AttachmentStoreOp depthStoreOp = AttachmentStoreOp::Discard;
 
     /// The depth that AttachmentLoadOp::Clear writes, from 0 to 1.
     f32 depthClearValue = 1.0f;
 
     /// How the pass initializes the stencil aspect. Ignored for formats without stencil.
-    AttachmentLoadOp stencilLoadOp = AttachmentLoadOp::Load;
+    AttachmentLoadOp stencilLoadOp = AttachmentLoadOp::Clear;
 
     /// Whether the pass keeps the stencil aspect. Ignored for formats without stencil.
-    AttachmentStoreOp stencilStoreOp = AttachmentStoreOp::Store;
+    AttachmentStoreOp stencilStoreOp = AttachmentStoreOp::Discard;
 
     /// The stencil value that AttachmentLoadOp::Clear writes.
     u8 stencilClearValue = 0;
@@ -89,11 +88,11 @@ struct DepthStencilAttachment final {
 ///
 /// The attachment formats must match the formats of every pipeline that draws in the pass.
 ///
-/// Every field of RenderPass, ColorAttachment, and DepthStencilAttachment has a default member
-/// initializer, so a designated initializer can omit any of them without a missing-field warning.
+/// The default member initializers are a fallback for unset fields: they clear every
+/// attachment, keep the color result, and discard depth and stencil.
 struct POMDOG_EXPORT RenderPass final {
-    /// Contiguous color attachments starting at slot zero.
-    /// Offscreen color and depth-stencil attachments must have the same size.
+    /// Contiguous color attachments starting at slot zero. The back buffer is the only color
+    /// attachment of its pass. Offscreen color and depth-stencil attachments must have the same size.
     std::array<ColorAttachment, 8> colorAttachments = {};
 
     /// The depth and stencil attachment, or nullopt for a pass without depth and stencil.

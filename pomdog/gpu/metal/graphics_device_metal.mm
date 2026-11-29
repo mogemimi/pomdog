@@ -45,6 +45,7 @@ GraphicsDeviceMetal::initialize(
     std::shared_ptr<const FrameCounter> frameCounter) noexcept
 {
     presentationParameters_ = presentationParametersIn;
+    backBufferAttachments_.configure(presentationParameters_);
 
     frameCounter_ = std::move(frameCounter);
     if (frameCounter_ == nullptr) {
@@ -87,6 +88,18 @@ PresentationParameters
 GraphicsDeviceMetal::getPresentationParameters() const noexcept
 {
     return presentationParameters_;
+}
+
+std::shared_ptr<RenderTarget2D>
+GraphicsDeviceMetal::getBackBuffer() const noexcept
+{
+    return backBufferAttachments_.getRenderTarget();
+}
+
+std::shared_ptr<DepthStencilBuffer>
+GraphicsDeviceMetal::getBackBufferDepthStencil() const noexcept
+{
+    return backBufferAttachments_.getDepthStencil();
 }
 
 std::tuple<std::shared_ptr<CommandList>, std::unique_ptr<Error>>
@@ -496,6 +509,7 @@ void GraphicsDeviceMetal::clientSizeChanged(i32 width, i32 height) noexcept
 {
     presentationParameters_.backBufferWidth = width;
     presentationParameters_.backBufferHeight = height;
+    backBufferAttachments_.configure(presentationParameters_);
 }
 
 } // namespace pomdog::gpu::detail::metal

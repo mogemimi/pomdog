@@ -303,8 +303,13 @@ void CommandListImmediate::drawIndexedInstanced(
 
 void CommandListImmediate::beginRenderPass(RenderPass renderPass)
 {
+    // NOTE: Depth-only passes are not supported yet, so slot zero needs a texture.
+    POMDOG_ASSERT(renderPass.colorAttachments.front().texture != nullptr);
+    POMDOG_ASSERT(!renderPass.depthStencilAttachment.has_value() || (renderPass.depthStencilAttachment->texture != nullptr));
+
     // NOTE: Backends ignore color attachments after the first null texture.
     POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));
+    POMDOG_ASSERT(RenderPassHelper::hasValidBackBufferAttachments(renderPass));
 
     if (needToEndRenderPass_) {
         endRenderPass();

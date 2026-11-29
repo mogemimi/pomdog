@@ -58,6 +58,7 @@ GraphicsDeviceGL4::initialize(
     deviceInfo_.apiVersion = version;
 
     presentationParameters_ = presentationParametersIn;
+    backBufferAttachments_.configure(presentationParameters_);
     return nullptr;
 }
 
@@ -86,6 +87,18 @@ PresentationParameters
 GraphicsDeviceGL4::getPresentationParameters() const noexcept
 {
     return presentationParameters_;
+}
+
+std::shared_ptr<RenderTarget2D>
+GraphicsDeviceGL4::getBackBuffer() const noexcept
+{
+    return backBufferAttachments_.getRenderTarget();
+}
+
+std::shared_ptr<DepthStencilBuffer>
+GraphicsDeviceGL4::getBackBufferDepthStencil() const noexcept
+{
+    return backBufferAttachments_.getDepthStencil();
 }
 
 std::tuple<std::shared_ptr<CommandList>, std::unique_ptr<Error>>
@@ -536,6 +549,7 @@ void GraphicsDeviceGL4::clientSizeChanged(i32 width, i32 height)
 {
     presentationParameters_.backBufferWidth = width;
     presentationParameters_.backBufferHeight = height;
+    backBufferAttachments_.configure(presentationParameters_);
 }
 
 } // namespace pomdog::gpu::detail::gl4
