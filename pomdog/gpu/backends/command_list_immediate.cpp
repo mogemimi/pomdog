@@ -2,6 +2,7 @@
 
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_context.h"
+#include "pomdog/gpu/backends/render_pass_helper.h"
 #include "pomdog/gpu/constant_buffer.h"
 #include "pomdog/gpu/graphics_device.h"
 #include "pomdog/gpu/render_pass.h"
@@ -302,6 +303,9 @@ void CommandListImmediate::drawIndexedInstanced(
 
 void CommandListImmediate::beginRenderPass(RenderPass renderPass)
 {
+    // NOTE: Backends ignore color attachments after the first null texture.
+    POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));
+
     if (needToEndRenderPass_) {
         endRenderPass();
     }

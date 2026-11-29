@@ -1,6 +1,7 @@
 // Copyright mogemimi. Distributed under the MIT license.
 
 #include "pomdog/gpu/vulkan/command_list_vulkan.h"
+#include "pomdog/gpu/backends/render_pass_helper.h"
 #include "pomdog/gpu/constant_buffer.h"
 #include "pomdog/gpu/index_buffer.h"
 #include "pomdog/gpu/index_format.h"
@@ -396,6 +397,9 @@ VkResult CommandListVulkan::getOrCreateFramebuffer(
 
 void CommandListVulkan::beginRenderPass(RenderPass renderPass)
 {
+    // NOTE: Color attachments after the first null texture are ignored.
+    POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));
+
     if (isDiscarded_) {
         return;
     }

@@ -105,6 +105,7 @@ target_sources(pomdog_tests PRIVATE
         ${POMDOG_TEST_DIR}/filesystem/file_system_test.cpp
     >
     ${POMDOG_TEST_DIR}/gpu/input_layout_builder_test.cpp
+    ${POMDOG_TEST_DIR}/gpu/render_pass_helper_test.cpp
     ${POMDOG_TEST_DIR}/graphics/sprite_font_sdf_test.cpp
     ${POMDOG_TEST_DIR}/input/game_controller_db_test.cpp
     ${POMDOG_TEST_DIR}/input/gamepad_uuid_test.cpp
