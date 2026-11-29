@@ -319,15 +319,26 @@ void invalidateAttachments([[maybe_unused]] std::span<const GLenum> attachments)
 }
 
 #if defined(POMDOG_DEBUG_BUILD)
-void checkUnbindingRenderTargetsError(
-    const std::vector<std::weak_ptr<Texture>>& renderTargets,
+void checkRenderTargetFeedbackLoop(
+    const PipelineStateGL4* pipelineState,
+    const std::array<std::shared_ptr<RenderTarget2DGL4>, 8>& renderTargets,
     const std::vector<std::weak_ptr<Texture>>& textures)
 {
-    for (auto& renderTarget : renderTargets) {
-        for (auto& texture : textures) {
-            if (!renderTarget.expired() && !texture.expired()) {
-                POMDOG_ASSERT(renderTarget.lock() != texture.lock());
-            }
+    POMDOG_ASSERT(pipelineState != nullptr);
+
+    // NOTE: Sampling a texture that the framebuffer also writes forms a feedback loop.
+    // OpenGL leaves the result undefined, and WebGL rejects the draw. Only the slots
+    // that the program samples matter, so a stale binding in another slot is fine.
+    for (const auto& binding : pipelineState->getTextureBindings()) {
+        if (binding.slotIndex >= textures.size()) {
+            continue;
+        }
+        const auto texture = textures[binding.slotIndex].lock();
+        if (texture == nullptr) {
+            continue;
+        }
+        for (const auto& renderTarget : renderTargets) {
+            POMDOG_ASSERT(renderTarget != texture);
         }
     }
 }
@@ -516,7 +527,7 @@ void GraphicsContextGL4::draw(
     u32 startVertexLocation)
 {
 #if defined(POMDOG_DEBUG_BUILD)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkRenderTargetFeedbackLoop(pipelineState_.get(), renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
@@ -540,7 +551,7 @@ void GraphicsContextGL4::drawIndexed(
     u32 startIndexLocation)
 {
 #if defined(POMDOG_DEBUG_BUILD)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkRenderTargetFeedbackLoop(pipelineState_.get(), renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
@@ -574,7 +585,7 @@ void GraphicsContextGL4::drawInstanced(
     u32 startInstanceLocation)
 {
 #if defined(POMDOG_DEBUG_BUILD)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkRenderTargetFeedbackLoop(pipelineState_.get(), renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 
@@ -617,7 +628,7 @@ void GraphicsContextGL4::drawIndexedInstanced(
     u32 startInstanceLocation)
 {
 #if defined(POMDOG_DEBUG_BUILD)
-    checkUnbindingRenderTargetsError(weakRenderTargets_, weakTextures_);
+    checkRenderTargetFeedbackLoop(pipelineState_.get(), renderTargets_, weakTextures_);
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassFormats_);
 #endif
 

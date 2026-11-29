@@ -278,4 +278,10 @@ PipelineStateGL4::getAttachmentFormats() const noexcept
     return attachmentFormats_;
 }
 
+std::span<const TextureBindingGL4>
+PipelineStateGL4::getTextureBindings() const noexcept
+{
+    return textureBindings_;
+}
+
 } // namespace pomdog::gpu::detail::gl4

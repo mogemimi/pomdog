@@ -17,6 +17,7 @@
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
@@ -78,6 +79,10 @@ public:
     /// Returns the attachment formats that the pipeline renders to.
     [[nodiscard]] const AttachmentFormats&
     getAttachmentFormats() const noexcept;
+
+    /// Returns the texture slots that the shader program samples.
+    [[nodiscard]] std::span<const TextureBindingGL4>
+    getTextureBindings() const noexcept;
 };
 
 } // namespace pomdog::gpu::detail::gl4
