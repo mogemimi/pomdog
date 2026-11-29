@@ -131,9 +131,7 @@ Bootstrap::run(std::unique_ptr<GameSetup>&& gameSetup)
     };
 
     if (options.graphicsBackend == gpu::GraphicsBackend::OpenGL4) {
-        NSRect bounds = nativeWindow_.frame;
-
-        PomdogOpenGLView* view = [[PomdogOpenGLView alloc] initWithFrame:bounds];
+        PomdogOpenGLView* view = [[PomdogOpenGLView alloc] initWithFrame:nativeWindow_.frame];
         view.hidden = NO;
         view.needsDisplay = YES;
         view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -143,12 +141,16 @@ Bootstrap::run(std::unique_ptr<GameSetup>&& gameSetup)
         [nativeWindow_ orderFrontRegardless];
 
         // NOTE: Compute the physical back buffer size from view bounds
-        // (logical points) and the window's backingScaleFactor.
+        // (logical points) and the window's backingScaleFactor. setContentView
+        // has resized the view to the content area, which excludes the title
+        // bar that the window frame includes. GameWindowCocoa seeds its display
+        // metrics from the same bounds.
         //
         // NOTE: macOS uses the unclamped ratio (`maxPixelRatio` is not applied),
         // matching the drawable MTKView / NSOpenGLView allocates at the
         // platform-reported backing scale.
         {
+            const NSRect bounds = view.bounds;
             const CGFloat rawScale = [nativeWindow_ backingScaleFactor];
             const f32 pixelRatio = computeUnclampedPixelRatio(
                 options.highDPI,
