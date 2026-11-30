@@ -255,6 +255,8 @@ translateKey(Display* display, unsigned int keyCode)
         return Keys::Plus;
     case XK_minus:
         return Keys::Minus;
+    case XK_Eisu_toggle:
+        return Keys::Eisu;
 
     case XK_Mode_switch:
         return Keys::RightAlt;
