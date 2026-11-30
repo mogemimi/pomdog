@@ -288,6 +288,9 @@ void DevGUITest::update()
         return;
     }
 
+    // NOTE: The View menu may change uiScale_ while the UI builds. The draw list
+    // keeps the scale of its input until the next frame rebuilds it.
+    drawListUIScale_ = uiScale_;
     {
         devgui::UI ui{*context_, input};
         buildUI(ui);
@@ -340,7 +343,8 @@ void DevGUITest::updateTextInputFocus()
     // NOTE: devgui reports areas in its own pixels, which the UI scale
     // enlarges to the window's logical pixels.
     const auto scale = [this](const F32Rect2D& rect) {
-        return F32Rect2D{rect.x * uiScale_, rect.y * uiScale_, rect.width * uiScale_, rect.height * uiScale_};
+        const auto s = drawListUIScale_;
+        return F32Rect2D{rect.x * s, rect.y * s, rect.width * s, rect.height * s};
     };
     if (auto field = context_->getFocusedTextField(); field) {
         field->caretRect = scale(field->caretRect);
@@ -368,7 +372,7 @@ void DevGUITest::buildUI(devgui::UI& ui)
     // scale grows.
     const auto& style = ui.getStyle();
     const auto& viewport = ui.getInput().viewportSize;
-    const auto barHeight = std::max(style.getFrameHeight() + style.windowPadding.y * 2.0f, backButtonBottom / uiScale_);
+    const auto barHeight = std::max(style.getFrameHeight() + style.windowPadding.y * 2.0f, backButtonBottom / drawListUIScale_);
     ui.fillRect(F32Rect2D{0.0f, 0.0f, viewport.x, barHeight}, style.titleBarColor);
     ui.fillRect(F32Rect2D{0.0f, barHeight - 1.0f, viewport.x, 1.0f}, style.borderColor);
 
@@ -376,7 +380,7 @@ void DevGUITest::buildUI(devgui::UI& ui)
     const auto titleWidth = ui.measureText(title);
     ui.drawText(Vector2{std::round((viewport.x - titleWidth) * 0.5f), std::round((barHeight - style.fontSize) * 0.5f)}, title, style.textSecondaryColor);
 
-    const auto menuLeft = backButtonRight / uiScale_ - style.windowPadding.x;
+    const auto menuLeft = backButtonRight / drawListUIScale_ - style.windowPadding.x;
     ui.indent(menuLeft);
     buildMenuBar(ui);
     ui.indent(-menuLeft);
@@ -853,7 +857,7 @@ void DevGUITest::draw()
         .viewport = viewport,
         .scissorRect = viewport.getBounds(),
     });
-    renderer_->draw(commandList_, context_->getDrawList(), window->getPixelRatio() * uiScale_, antialiasing_ ? 1.0f : 0.0f);
+    renderer_->draw(commandList_, context_->getDrawList(), window->getPixelRatio() * drawListUIScale_, antialiasing_ ? 1.0f : 0.0f);
     commandList_->endRenderPass();
     commandList_->close();
 

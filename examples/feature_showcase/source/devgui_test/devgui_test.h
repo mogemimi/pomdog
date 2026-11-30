@@ -113,6 +113,9 @@ private:
 
     /// The UI scale on top of the window's pixel ratio, chosen in the View menu.
     f32 uiScale_ = 1.0f;
+
+    /// The UI scale that built the current draw list, which drawing must use.
+    f32 drawListUIScale_ = 1.0f;
     bool antialiasing_ = true;
 };
 

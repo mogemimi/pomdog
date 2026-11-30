@@ -49,7 +49,8 @@ public:
     /// Call it inside a render pass that covers the window, once per frame
     /// after the frame's last `UI` is destroyed. pixelRatio is the number of
     /// physical pixels per pixel of the draw list: the window's pixel ratio,
-    /// multiplied by the UI scale passed to `makeInput()`. It sets scissor
+    /// multiplied by the UI scale passed to the `makeInput()` that built
+    /// drawList, even if the scale has changed since. It sets scissor
     /// rectangles, shape antialiasing, and text sharpness, and the renderer
     /// moves rectangle edges, horizontal and vertical lines, and text origins
     /// onto physical pixels, so that they stay crisp at fractional ratios.

@@ -38,14 +38,20 @@ namespace {
 /// that is one font size tall.
 constexpr f32 baselineRatio = 0.8f;
 
+/// Converts a clip rectangle to a scissor rectangle in physical pixels inside the viewport.
 [[nodiscard]] Rect2D
-toPhysicalRect(const F32Rect2D& rect, f32 pixelRatio) noexcept
+toPhysicalRect(const F32Rect2D& rect, const Vector2& viewportSize, f32 pixelRatio) noexcept
 {
-    const auto left = static_cast<i32>(std::floor(rect.x * pixelRatio));
-    const auto top = static_cast<i32>(std::floor(rect.y * pixelRatio));
-    const auto right = static_cast<i32>(std::ceil((rect.x + rect.width) * pixelRatio));
-    const auto bottom = static_cast<i32>(std::ceil((rect.y + rect.height) * pixelRatio));
-    return Rect2D{left, top, std::max(0, right - left), std::max(0, bottom - top)};
+    // NOTE: The viewport times pixelRatio is the back buffer size up to rounding
+    // error, which can push a rounded-up edge one pixel past the attachment.
+    // Metal and WebGPU reject a scissor rectangle outside the attachment.
+    const auto maxX = static_cast<i32>(std::lround(viewportSize.x * pixelRatio));
+    const auto maxY = static_cast<i32>(std::lround(viewportSize.y * pixelRatio));
+    const auto left = std::clamp(static_cast<i32>(std::floor(rect.x * pixelRatio)), 0, maxX);
+    const auto top = std::clamp(static_cast<i32>(std::floor(rect.y * pixelRatio)), 0, maxY);
+    const auto right = std::clamp(static_cast<i32>(std::ceil((rect.x + rect.width) * pixelRatio)), left, maxX);
+    const auto bottom = std::clamp(static_cast<i32>(std::ceil((rect.y + rect.height) * pixelRatio)), top, maxY);
+    return Rect2D{left, top, right - left, bottom - top};
 }
 
 struct Contour final {
@@ -350,7 +356,7 @@ void RendererImpl::draw(const std::shared_ptr<gpu::CommandList>& commandList, co
                 ++end;
             }
 
-            commandList->setScissorRect(toPhysicalRect(clipRects[clipIndex], pixelRatio));
+            commandList->setScissorRect(toPhysicalRect(clipRects[clipIndex], viewportSize, pixelRatio));
 
             for (auto i = begin; i < end; ++i) {
                 if (commands[i].kind != DrawCommandKind::Text) {
@@ -370,7 +376,7 @@ void RendererImpl::draw(const std::shared_ptr<gpu::CommandList>& commandList, co
         }
     }
 
-    commandList->setScissorRect(toPhysicalRect(F32Rect2D{0.0f, 0.0f, viewportSize.x, viewportSize.y}, pixelRatio));
+    commandList->setScissorRect(toPhysicalRect(F32Rect2D{0.0f, 0.0f, viewportSize.x, viewportSize.y}, viewportSize, pixelRatio));
 
     primitiveBatch_->submit(graphicsDevice_);
     spriteBatch_->submit(graphicsDevice_);
