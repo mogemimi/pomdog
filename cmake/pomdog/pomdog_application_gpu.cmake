@@ -60,6 +60,8 @@ target_sources(pomdog_application_gpu PRIVATE
         # NOTE: application/cocoa
         ${POMDOG_SRC_DIR}/application/cocoa/keyboard_cocoa.h
         ${POMDOG_SRC_DIR}/application/cocoa/keyboard_cocoa.cpp
+        ${POMDOG_SRC_DIR}/application/cocoa/keyboard_input_cocoa.h
+        ${POMDOG_SRC_DIR}/application/cocoa/keyboard_input_cocoa.mm
         ${POMDOG_SRC_DIR}/application/cocoa/mouse_cocoa.h
         ${POMDOG_SRC_DIR}/application/cocoa/mouse_cocoa.cpp
         ${POMDOG_SRC_DIR}/application/cocoa/bootstrap_cocoa.h
@@ -68,6 +70,8 @@ target_sources(pomdog_application_gpu PRIVATE
         ${POMDOG_SRC_DIR}/application/cocoa/game_host_cocoa.mm
         ${POMDOG_SRC_DIR}/application/cocoa/game_window_cocoa.h
         ${POMDOG_SRC_DIR}/application/cocoa/game_window_cocoa.mm
+        ${POMDOG_SRC_DIR}/application/cocoa/view_coordinates.h
+        ${POMDOG_SRC_DIR}/application/cocoa/view_coordinates.mm
     >
 
     $<$<AND:$<PLATFORM_ID:Darwin>,$<BOOL:${POMDOG_USE_GL4}>>:

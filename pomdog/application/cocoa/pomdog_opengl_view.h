@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "pomdog/basic/conditional_compilation.h"
+#include "pomdog/application/cocoa/keyboard_input_cocoa.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #import <Cocoa/Cocoa.h>
@@ -18,7 +18,9 @@ namespace pomdog::detail::cocoa {
 class OpenGLContextCocoa;
 } // namespace pomdog::detail::cocoa
 
-@interface PomdogOpenGLView : NSView
+@interface PomdogOpenGLView : NSView <PomdogKeyboardView>
+
+@property (nonatomic, readonly) PomdogKeyboardInput* keyboardInput;
 
 - (instancetype)initWithFrame:(NSRect)frameRect;
 
