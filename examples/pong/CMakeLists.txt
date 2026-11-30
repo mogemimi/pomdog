@@ -147,6 +147,7 @@ set_target_properties(${PRODUCT_NAME} PROPERTIES
     XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH[variant=Debug] "YES"
     XCODE_ATTRIBUTE_GCC_C_LANGUAGE_STANDARD "c11"
     XCODE_ATTRIBUTE_MACOSX_DEPLOYMENT_TARGET "13.0"
+    XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "net.enginetrouble.pomdog.examples.pong"
 
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_LIST_DIR}/platform/cocoa/info.plist
     XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS "$(inherited) @loader_path @executable_path/../Frameworks"
