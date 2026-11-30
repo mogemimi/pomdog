@@ -22,6 +22,7 @@ target_link_libraries(pomdog_experimental_text_input_platform
 )
 
 source_group(experimental/text_input            REGULAR_EXPRESSION "pomdog/experimental/text_input/*")
+source_group(experimental/text_input/cocoa      REGULAR_EXPRESSION "pomdog/experimental/text_input/cocoa/*")
 source_group(experimental/text_input/emscripten REGULAR_EXPRESSION "pomdog/experimental/text_input/emscripten/*")
 source_group(experimental/text_input/win32      REGULAR_EXPRESSION "pomdog/experimental/text_input/win32/*")
 source_group(experimental/text_input/x11        REGULAR_EXPRESSION "pomdog/experimental/text_input/x11/*")
@@ -29,6 +30,11 @@ source_group(experimental/text_input/x11        REGULAR_EXPRESSION "pomdog/exper
 target_sources(pomdog_experimental_text_input_platform PRIVATE
     ${POMDOG_SRC_DIR}/experimental/text_input/platform_text_input.cpp
     ${POMDOG_SRC_DIR}/experimental/text_input/platform_text_input.h
+
+    $<$<PLATFORM_ID:Darwin>:
+        ${POMDOG_SRC_DIR}/experimental/text_input/cocoa/text_input_service_cocoa.h
+        ${POMDOG_SRC_DIR}/experimental/text_input/cocoa/text_input_service_cocoa.mm
+    >
 
     $<$<PLATFORM_ID:Emscripten>:
         ${POMDOG_SRC_DIR}/experimental/text_input/emscripten/text_input_service_emscripten.cpp

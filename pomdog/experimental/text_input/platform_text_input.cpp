@@ -9,6 +9,8 @@
 #if defined(POMDOG_PLATFORM_WIN32)
 #include "pomdog/application/win32/game_window_win32.h"
 #include "pomdog/experimental/text_input/win32/text_input_service_win32.h"
+#elif defined(POMDOG_PLATFORM_MACOSX)
+#include "pomdog/experimental/text_input/cocoa/text_input_service_cocoa.h"
 #elif defined(POMDOG_PLATFORM_EMSCRIPTEN)
 #include "pomdog/application/emscripten/game_window_emscripten.h"
 #include "pomdog/experimental/text_input/emscripten/text_input_service_emscripten.h"
@@ -40,6 +42,8 @@ createTextInputService(const std::shared_ptr<GameHost>& gameHost)
         return {nullptr, errors::wrap(std::move(err), "TextInputServiceWin32::initialize() failed")};
     }
     return {std::move(service), nullptr};
+#elif defined(POMDOG_PLATFORM_MACOSX)
+    return detail::cocoa::createTextInputServiceCocoa(gameHost);
 #elif defined(POMDOG_PLATFORM_EMSCRIPTEN)
     auto window = std::dynamic_pointer_cast<pomdog::detail::emscripten::GameWindowEmscripten>(gameHost->getWindow());
     if (window == nullptr) {
