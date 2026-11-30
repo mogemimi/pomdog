@@ -10,6 +10,8 @@
 #if defined(POMDOG_PLATFORM_WIN32)
 #include "pomdog/application/win32/game_window_win32.h"
 #include "pomdog/experimental/clipboard/win32/clipboard_service_win32.h"
+#elif defined(POMDOG_PLATFORM_MACOSX)
+#include "pomdog/experimental/clipboard/cocoa/clipboard_service_cocoa.h"
 #elif defined(POMDOG_PLATFORM_EMSCRIPTEN)
 #include "pomdog/experimental/clipboard/emscripten/clipboard_service_emscripten.h"
 #elif defined(POMDOG_PLATFORM_LINUX)
@@ -24,7 +26,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 namespace pomdog::clipboard {
 namespace {
 
-#if !defined(POMDOG_PLATFORM_WIN32) && !defined(POMDOG_PLATFORM_EMSCRIPTEN) && !defined(POMDOG_PLATFORM_LINUX)
+#if !defined(POMDOG_PLATFORM_WIN32) && !defined(POMDOG_PLATFORM_MACOSX) && !defined(POMDOG_PLATFORM_EMSCRIPTEN) && !defined(POMDOG_PLATFORM_LINUX)
 /// Ends every request with Unsupported, for platforms without a backend.
 class ClipboardServiceUnimplemented final : public ClipboardService {
 public:
@@ -94,6 +96,8 @@ createClipboardService([[maybe_unused]] const std::shared_ptr<GameHost>& gameHos
         return {nullptr, errors::make("the game host has no Win32 window")};
     }
     return {std::make_shared<detail::win32::ClipboardServiceWin32>(window, window->getNativeWindowHandle()), nullptr};
+#elif defined(POMDOG_PLATFORM_MACOSX)
+    return {detail::cocoa::createClipboardServiceCocoa(), nullptr};
 #elif defined(POMDOG_PLATFORM_EMSCRIPTEN)
     auto service = std::make_shared<detail::emscripten::ClipboardServiceEmscripten>();
     if (auto err = service->initialize(); err != nullptr) {
