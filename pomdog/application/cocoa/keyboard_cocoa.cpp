@@ -20,6 +20,9 @@ void KeyboardCocoa::handleEvent(const SystemEvent& event)
     POMDOG_ASSERT(impl_ != nullptr);
 
     switch (event.kind) {
+    case SystemEventKind::WindowFocusLostEvent:
+        impl_->clearAllKeys();
+        break;
     case SystemEventKind::InputKeyEvent: {
         const auto ev = std::get<InputKeyEvent>(event.data);
         impl_->setKey(ev.key, ev.state);

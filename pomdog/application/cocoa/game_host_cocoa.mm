@@ -525,6 +525,9 @@ private:
         case SystemEventKind::ViewDidEndLiveResizeEvent: {
             break;
         }
+        case SystemEventKind::ViewNeedsUpdateSurfaceEvent:
+            clientSizeChanged();
+            break;
         case SystemEventKind::WindowModeChangedEvent: {
             if (auto* e = std::get_if<WindowModeChangedEvent>(&event.data); e != nullptr) {
                 window_->windowModeChanged(e->windowMode);

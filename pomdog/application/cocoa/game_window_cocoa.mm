@@ -61,6 +61,22 @@ using pomdog::detail::SystemEventQueue;
     });
 }
 
+- (void)windowDidResignKey:(NSNotification*)notification
+{
+    eventQueue->enqueue(SystemEvent{
+        .kind = SystemEventKind::WindowFocusLostEvent,
+        .data = {},
+    });
+}
+
+- (void)windowDidChangeBackingProperties:(NSNotification*)notification
+{
+    eventQueue->enqueue(SystemEvent{
+        .kind = SystemEventKind::ViewNeedsUpdateSurfaceEvent,
+        .data = {},
+    });
+}
+
 - (void)windowDidEnterFullScreen:(NSNotification*)notification
 {
     // NOTE: macOS native fullscreen transition completed.
@@ -261,11 +277,12 @@ private:
             return metrics;
         }
 
-        NSRect bounds = [contentView bounds];
-        if (gameView_ != nil) {
-            bounds = [gameView_ bounds];
+        NSView* view = gameView_;
+        if (view == nil) {
+            view = contentView;
         }
-        const NSRect screenRect = [nativeWindow_ convertRectToScreen:bounds];
+        const NSRect bounds = view.bounds;
+        const NSRect screenRect = [nativeWindow_ convertRectToScreen:[view convertRect:bounds toView:nil]];
 
         // NOTE: NSView bounds are in points (logical pixels). The window's
         // backingScaleFactor (typically 2.0 on Retina) converts to physical
@@ -279,8 +296,8 @@ private:
 
         const i32 logicalW = static_cast<i32>(std::lround(bounds.size.width));
         const i32 logicalH = static_cast<i32>(std::lround(bounds.size.height));
-        const i32 physW = static_cast<i32>(std::lround(static_cast<f32>(logicalW) * effRatio));
-        const i32 physH = static_cast<i32>(std::lround(static_cast<f32>(logicalH) * effRatio));
+        const i32 physW = static_cast<i32>(std::lround(bounds.size.width * static_cast<CGFloat>(effRatio)));
+        const i32 physH = static_cast<i32>(std::lround(bounds.size.height * static_cast<CGFloat>(effRatio)));
 
         metrics.clientBounds = Rect2D{
             static_cast<i32>(std::lround(screenRect.origin.x)),
@@ -439,6 +456,11 @@ public:
     void setView(NSView* gameViewIn) noexcept override
     {
         gameView_ = gameViewIn;
+    }
+
+    NSView* getView() const noexcept override
+    {
+        return gameView_;
     }
 
 private:

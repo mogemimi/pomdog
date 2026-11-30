@@ -135,8 +135,14 @@ Bootstrap::run(std::unique_ptr<GameSetup>&& gameSetup)
         view.hidden = NO;
         view.needsDisplay = YES;
         view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        // NOTE: This NSView uses an NSOpenGLContext and must select its surface scale.
+        POMDOG_CLANG_SUPPRESS_WARNING_PUSH
+        POMDOG_CLANG_SUPPRESS_WARNING("-Wdeprecated-declarations")
+        view.wantsBestResolutionOpenGLSurface = (options.highDPI.mode != HighDPIMode::Disabled);
+        POMDOG_CLANG_SUPPRESS_WARNING_POP
 
         [nativeWindow_ setContentView:view];
+        [nativeWindow_ makeFirstResponder:view];
         [nativeWindow_ makeKeyAndOrderFront:nullptr];
         [nativeWindow_ orderFrontRegardless];
 
@@ -209,8 +215,7 @@ Bootstrap::run(std::unique_ptr<GameSetup>&& gameSetup)
 
         NSRect bounds = nativeWindow_.frame;
 
-        // NOTE: To avoid linking error, use NSClassFromString indirectly instead of MTKView.
-        MTKView* view = [[NSClassFromString(@"MTKView") alloc] initWithFrame:bounds];
+        PomdogMetalView* view = [[PomdogMetalView alloc] initWithFrame:bounds];
 
         view.delegate = viewController_;
         view.hidden = NO;

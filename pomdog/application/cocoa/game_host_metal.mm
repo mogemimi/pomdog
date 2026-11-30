@@ -164,6 +164,11 @@ public:
 
         // NOTE: Setup metal view
         setupMetalView(metalView_, metalDevice, presentationParameters);
+        if (options.highDPI.mode == HighDPIMode::Disabled) {
+            metalView_.autoResizeDrawable = NO;
+            metalView_.drawableSize = CGSizeMake(
+                presentationParameters.backBufferWidth, presentationParameters.backBufferHeight);
+        }
 
         POMDOG_ASSERT(metalDevice != nullptr);
 
@@ -276,6 +281,10 @@ public:
         }
         window_->applyPendingWindowRequests();
         doEvents();
+        if (!metalView_.autoResizeDrawable) {
+            // NOTE: MetalKit doesn't report view resizes when we size the drawable.
+            clientSizeChanged();
+        }
         if (gamepad_) {
             gamepad_->pollEvents();
         }
@@ -481,7 +490,8 @@ private:
         case SystemEventKind::ViewWillStartLiveResizeEvent: {
             break;
         }
-        case SystemEventKind::ViewDidEndLiveResizeEvent: {
+        case SystemEventKind::ViewDidEndLiveResizeEvent:
+        case SystemEventKind::ViewNeedsUpdateSurfaceEvent: {
             clientSizeChanged();
             break;
         }
@@ -513,6 +523,12 @@ private:
         // commitDisplayMetricsIfChanged() returns nullopt unless the snapshot
         // actually changed since the last commit.
         if (auto next = window_->commitDisplayMetricsIfChanged(); next.has_value()) {
+            if (!metalView_.autoResizeDrawable) {
+                const auto size = CGSizeMake(next->backBufferWidth, next->backBufferHeight);
+                if (!CGSizeEqualToSize(metalView_.drawableSize, size)) {
+                    metalView_.drawableSize = size;
+                }
+            }
             graphicsDevice_->clientSizeChanged(next->backBufferWidth, next->backBufferHeight);
             window_->displayMetricsChanged(*next);
         }
