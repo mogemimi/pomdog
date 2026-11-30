@@ -34,6 +34,8 @@ private:
     AttachmentFormats renderPassFormats_;
     PixelFormat backBufferFormat_ = PixelFormat::Invalid;
     PixelFormat backBufferDepthFormat_ = PixelFormat::Invalid;
+    i32 renderPassWidth_ = 0;
+    i32 renderPassHeight_ = 0;
 #endif
     dispatch_semaphore_t inflightSemaphore_ = nullptr;
     id<MTLCommandQueue> commandQueue_ = nullptr;

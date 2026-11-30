@@ -5,6 +5,7 @@
 #include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
+#include "pomdog/gpu/backends/render_pass_helper.h"
 #include "pomdog/gpu/backends/surface_format_helper.h"
 #include "pomdog/gpu/direct3d11/buffer_direct3d11.h"
 #include "pomdog/gpu/direct3d11/depth_stencil_buffer_direct3d11.h"
@@ -508,6 +509,14 @@ void GraphicsContextDirect3D11::setViewport(const Viewport& viewportIn)
 
 void GraphicsContextDirect3D11::setScissorRect(const Rect2D& scissorRect)
 {
+#if defined(POMDOG_DEBUG_BUILD)
+    // NOTE: Outside a pass, the next pass sets its own scissor rectangle.
+    if (!renderTargets_.empty()) {
+        const auto bounds = renderTargets_.front()->getBounds();
+        POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(scissorRect, bounds.width, bounds.height));
+    }
+#endif
+
     D3D11_RECT rect;
     rect.left = scissorRect.minX();
     rect.top = scissorRect.minY();

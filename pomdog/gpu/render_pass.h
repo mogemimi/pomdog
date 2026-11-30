@@ -101,7 +101,8 @@ struct POMDOG_EXPORT RenderPass final {
     /// The viewport at the start of the pass. Covers the entire attachment when nullopt.
     std::optional<Viewport> viewport = std::nullopt;
 
-    /// The scissor rectangle at the start of the pass. Covers the entire attachment when nullopt.
+    /// The scissor rectangle at the start of the pass, which must lie inside the attachment.
+    /// Covers the entire attachment when nullopt.
     std::optional<Rect2D> scissorRect = std::nullopt;
 };
 

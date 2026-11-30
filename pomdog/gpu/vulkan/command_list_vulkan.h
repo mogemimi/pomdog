@@ -71,6 +71,7 @@ private:
     bool usesBackBuffer_ = false;
 #if defined(POMDOG_DEBUG_BUILD)
     RenderPassDescVulkan renderPassDesc_ = {};
+    VkExtent2D renderPassExtent_ = {};
 
     /// True between beginRenderPass() and endRenderPass(), even for a discarded pass.
     bool isInRenderPassScope_ = false;

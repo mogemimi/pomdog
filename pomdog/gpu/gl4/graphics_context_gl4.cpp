@@ -9,6 +9,7 @@
 #include "pomdog/gpu/backends/buffer_helper.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
+#include "pomdog/gpu/backends/render_pass_helper.h"
 #include "pomdog/gpu/backends/surface_format_helper.h"
 #include "pomdog/gpu/gl4/buffer_gl4.h"
 #include "pomdog/gpu/gl4/depth_stencil_buffer_gl4.h"
@@ -709,6 +710,8 @@ void GraphicsContextGL4::setScissorRect(const Rect2D& scissorRect)
     POMDOG_ASSERT(!renderTargets_.empty());
     POMDOG_ASSERT(renderTargets_.size() == 8);
 
+    POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(scissorRect, renderPassWidth_, renderPassHeight_));
+
     const bool useBackBuffer = (renderTargets_.front() == nullptr);
     setScissorRectangle(scissorRect, graphicsDevice_, useBackBuffer);
 }
@@ -1013,10 +1016,17 @@ void GraphicsContextGL4::beginRenderPass(const RenderPass& renderPass)
     }
     POMDOG_CHECK_ERROR_GL4(errorReporter_, "clear render pass attachments");
 
+#if defined(POMDOG_DEBUG_BUILD)
+    renderPassWidth_ = bounds.width;
+    renderPassHeight_ = bounds.height;
+#endif
+
     // NOTE: Each pass starts with a viewport and scissor rectangle that cover the
     // entire attachment unless the caller supplies them, as Metal and WebGPU do.
     setViewportImpl(renderPass.viewport.value_or(Viewport{bounds}), graphicsDevice_, useBackBuffer);
-    setScissorRectangle(renderPass.scissorRect.value_or(bounds), graphicsDevice_, useBackBuffer);
+    const auto scissorRect = renderPass.scissorRect.value_or(bounds);
+    POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(scissorRect, renderPassWidth_, renderPassHeight_));
+    setScissorRectangle(scissorRect, graphicsDevice_, useBackBuffer);
 }
 
 void GraphicsContextGL4::endRenderPass()

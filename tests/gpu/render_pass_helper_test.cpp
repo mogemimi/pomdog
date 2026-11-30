@@ -15,6 +15,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_TESTING_HEADERS_BEGIN
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_TESTING_HEADERS_END
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
+#include <limits>
 #include <memory>
 #include <ostream>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
@@ -226,6 +227,50 @@ TEST_CASE("RenderPassHelper::hasValidBackBufferAttachments")
             },
         };
         REQUIRE_FALSE(RenderPassHelper::hasValidBackBufferAttachments(pass));
+    }
+}
+
+TEST_CASE("RenderPassHelper::isScissorRectInsideAttachment")
+{
+    constexpr i32 width = 800;
+    constexpr i32 height = 480;
+    constexpr i32 maxI32 = std::numeric_limits<i32>::max();
+
+    SUBCASE("entire attachment")
+    {
+        REQUIRE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 0, width, height}, width, height));
+    }
+    SUBCASE("inner rectangle")
+    {
+        REQUIRE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{10, 20, 30, 40}, width, height));
+    }
+    SUBCASE("empty rectangles")
+    {
+        REQUIRE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 0, 0, 0}, width, height));
+        REQUIRE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{width, height, 0, 0}, width, height));
+    }
+    SUBCASE("one pixel past the right or bottom edge")
+    {
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{1, 0, width, height}, width, height));
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 1, width, height}, width, height));
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 0, width + 1, height}, width, height));
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 0, width, height + 1}, width, height));
+    }
+    SUBCASE("larger than the attachment")
+    {
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 0, 1200, 720}, width, height));
+    }
+    SUBCASE("negative origin or size")
+    {
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{-1, 0, 10, 10}, width, height));
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, -1, 10, 10}, width, height));
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{10, 10, -1, 10}, width, height));
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{10, 10, 10, -1}, width, height));
+    }
+    SUBCASE("edges that overflow 32 bits")
+    {
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{1, 0, maxI32, 1}, maxI32, maxI32));
+        REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 1, 1, maxI32}, maxI32, maxI32));
     }
 }
 

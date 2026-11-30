@@ -556,6 +556,7 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
 
 #if defined(POMDOG_DEBUG_BUILD)
     renderPassDesc_ = desc;
+    renderPassExtent_ = extent;
 #endif
 
     if (useBackBuffer) {
@@ -619,6 +620,11 @@ void CommandListVulkan::setScissorRect(const Rect2D& rect)
     if (isDiscarded_) {
         return;
     }
+
+    // NOTE: Vulkan accepts a scissor rectangle outside the render area, but
+    // drawing there is undefined.
+    POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(
+        rect, static_cast<i32>(renderPassExtent_.width), static_cast<i32>(renderPassExtent_.height)));
 
     VkRect2D scissor = {};
     scissor.offset.x = rect.x;

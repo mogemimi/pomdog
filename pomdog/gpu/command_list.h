@@ -89,6 +89,9 @@ public:
     setViewport(const Viewport& viewport) = 0;
 
     /// Sets the scissor rectangle dynamically for a scissor test.
+    ///
+    /// The rectangle must lie inside the attachments of the current pass, in
+    /// physical pixels. Debug builds assert it on every backend.
     virtual void
     setScissorRect(const Rect2D& scissorRect) = 0;
 

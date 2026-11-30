@@ -5,6 +5,7 @@
 #include "pomdog/gpu/backends/back_buffer.h"
 #include "pomdog/gpu/backends/command_list_immediate.h"
 #include "pomdog/gpu/backends/graphics_capabilities.h"
+#include "pomdog/gpu/backends/render_pass_helper.h"
 #include "pomdog/gpu/index_buffer.h"
 #include "pomdog/gpu/metal/buffer_metal.h"
 #include "pomdog/gpu/metal/constants_metal.h"
@@ -341,6 +342,7 @@ void GraphicsContextMetal::setViewport(const Viewport& viewport)
 void GraphicsContextMetal::setScissorRect(const Rect2D& scissorRect)
 {
     POMDOG_ASSERT(commandEncoder_ != nullptr);
+    POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(scissorRect, renderPassWidth_, renderPassHeight_));
     setScissorRectImpl(commandEncoder_, scissorRect);
 }
 
@@ -599,6 +601,13 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
         }
     }
 
+#if defined(POMDOG_DEBUG_BUILD)
+    // NOTE: Metal validates scissor rectangles against the texture it renders to,
+    // which is the drawable rather than the back buffer object in the pass.
+    renderPassWidth_ = static_cast<i32>(renderPassDescriptor.colorAttachments[0].texture.width);
+    renderPassHeight_ = static_cast<i32>(renderPassDescriptor.colorAttachments[0].texture.height);
+#endif
+
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(commandEncoder_ == nullptr);
 
@@ -615,6 +624,7 @@ void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
         setViewportImpl(commandEncoder_, *renderPass.viewport);
     }
     if (renderPass.scissorRect) {
+        POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(*renderPass.scissorRect, renderPassWidth_, renderPassHeight_));
         setScissorRectImpl(commandEncoder_, *renderPass.scissorRect);
     }
 }

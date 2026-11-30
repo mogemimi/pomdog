@@ -155,6 +155,8 @@ private:
     std::vector<std::weak_ptr<Texture>> weakTextures_;
     ErrorReporterGL4 errorReporter_;
     AttachmentFormats renderPassFormats_;
+    i32 renderPassWidth_ = 0;
+    i32 renderPassHeight_ = 0;
 #endif
     std::shared_ptr<OpenGLContext> nativeContext_;
     std::shared_ptr<PipelineStateGL4> pipelineState_;
