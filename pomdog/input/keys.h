@@ -365,7 +365,7 @@ enum class Keys : u8 {
     /// "Junja" key on Korean keyboard
     JunjaMode = 118,
 
-    /// Labeled "\|" key on US keyboard
+    /// ISO key between the left Shift and Z keys
     IntlBackslash = 119,
 
     /// Labeled "Ro" key on Japanese keyboard
@@ -427,9 +427,12 @@ enum class Keys : u8 {
 
     /// Audio Mute key
     AudioVolumeMute = 139,
+
+    /// Selects alphanumeric input on a Japanese Apple keyboard.
+    Eisu = 140,
 };
 
 /// Defines the maximum number of keys, which is used for bitset size.
-inline constexpr u32 MaxKeysCount = static_cast<u32>(Keys::AudioVolumeMute) + 1;
+inline constexpr u32 MaxKeysCount = static_cast<u32>(Keys::Eisu) + 1;
 
 } // namespace pomdog

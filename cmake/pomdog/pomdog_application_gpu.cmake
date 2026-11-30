@@ -166,7 +166,9 @@ target_sources(pomdog_application_gpu PRIVATE
 
 target_link_options(pomdog_application_gpu INTERFACE
     $<$<PLATFORM_ID:Darwin>:
+        "SHELL:-framework Carbon"
         "SHELL:-framework Cocoa"
+        "SHELL:-framework CoreGraphics"
         "SHELL:-framework QuartzCore"
     >
     $<$<PLATFORM_ID:Emscripten>:

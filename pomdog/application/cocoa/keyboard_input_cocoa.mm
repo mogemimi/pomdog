@@ -5,6 +5,8 @@
 #include "pomdog/application/backends/system_events.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
+#import <Carbon/Carbon.h>
+#import <CoreGraphics/CGEvent.h>
 #include <array>
 #include <string>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
@@ -20,8 +22,19 @@ using pomdog::detail::cocoa::filterControlCharacters;
 
 namespace {
 
+[[nodiscard]] bool
+isISOKeyboard(NSEvent* event) noexcept
+{
+    const auto nativeEvent = event.CGEvent;
+    if (nativeEvent == nullptr) {
+        return false;
+    }
+    const auto keyboardType = CGEventGetIntegerValueField(nativeEvent, kCGKeyboardEventKeyboardType);
+    return (keyboardType > 0) && (KBGetLayoutType(static_cast<pomdog::i16>(keyboardType)) == kKeyboardISO);
+}
+
 [[nodiscard]] Keys
-translateKey(pomdog::u16 keyCode)
+translateKey(NSEvent* event)
 {
     constexpr std::array<Keys, 127> keyTable = {
         Keys::A,               // 0x00: kVK_ANSI_A
@@ -34,7 +47,7 @@ translateKey(pomdog::u16 keyCode)
         Keys::X,               // 0x07: kVK_ANSI_X
         Keys::C,               // 0x08: kVK_ANSI_C
         Keys::V,               // 0x09: kVK_ANSI_V
-        Keys::Unknown,         // 0x0A: kVK_ISO_Section
+        Keys::IntlBackslash,   // 0x0A: kVK_ISO_Section
         Keys::B,               // 0x0B: kVK_ANSI_B
         Keys::Q,               // 0x0C: kVK_ANSI_Q
         Keys::W,               // 0x0D: kVK_ANSI_W
@@ -78,7 +91,7 @@ translateKey(pomdog::u16 keyCode)
         Keys::BackSpace,       // 0x33: kVK_Delete
         Keys::Unknown,         // 0x34: Enter key on keypad of PowerBook
         Keys::Escape,          // 0x35: kVK_Escape
-        Keys::RightSuper,      // 0x36: right-command key
+        Keys::RightSuper,      // 0x36: kVK_RightCommand
         Keys::LeftSuper,       // 0x37: kVK_Command
         Keys::LeftShift,       // 0x38: kVK_Shift
         Keys::CapsLock,        // 0x39: kVK_CapsLock
@@ -119,14 +132,14 @@ translateKey(pomdog::u16 keyCode)
         Keys::Numpad9,         // 0x5C: kVK_ANSI_Keypad9
         Keys::IntlYen,         // 0x5D: kVK_JIS_Yen
         Keys::IntlRo,          // 0x5E: kVK_JIS_Underscore
-        Keys::Comma,           // 0x5F: kVK_JIS_KeypadComma
+        Keys::NumpadSeparator, // 0x5F: kVK_JIS_KeypadComma
         Keys::F5,              // 0x60: kVK_F5
         Keys::F6,              // 0x61: kVK_F6
         Keys::F7,              // 0x62: kVK_F7
         Keys::F3,              // 0x63: kVK_F3
         Keys::F8,              // 0x64: kVK_F8
         Keys::F9,              // 0x65: kVK_F9
-        Keys::Unknown,         // 0x66: kVK_JIS_Eisu
+        Keys::Eisu,            // 0x66: kVK_JIS_Eisu
         Keys::F11,             // 0x67: kVK_F11
         Keys::KanaMode,        // 0x68: kVK_JIS_Kana
         Keys::F13,             // 0x69: kVK_F13
@@ -134,7 +147,7 @@ translateKey(pomdog::u16 keyCode)
         Keys::F14,             // 0x6B: kVK_F14
         Keys::Unknown,         // 0x6C:
         Keys::F10,             // 0x6D: kVK_F10
-        Keys::Unknown,         // 0x6E:
+        Keys::ContextMenu,     // 0x6E: external keyboard Application key
         Keys::F12,             // 0x6F: kVK_F12
         Keys::Unknown,         // 0x70:
         Keys::F15,             // 0x71: kVK_F15
@@ -153,6 +166,11 @@ translateKey(pomdog::u16 keyCode)
         Keys::UpArrow,         // 0x7E: kVK_UpArrow
     };
 
+    const auto keyCode = event.keyCode;
+    // NOTE: ISO keyboards use the opposite codes for the two physical positions.
+    if (((keyCode == kVK_ISO_Section) || (keyCode == kVK_ANSI_Grave)) && isISOKeyboard(event)) {
+        return (keyCode == kVK_ISO_Section) ? keyTable[kVK_ANSI_Grave] : keyTable[kVK_ISO_Section];
+    }
     if (keyCode < keyTable.size()) {
         return keyTable[keyCode];
     }
@@ -235,7 +253,8 @@ NSString* filterControlCharacters(NSString* text)
 
 - (void)keyDown:(NSEvent*)event
 {
-    enqueueKey(*eventQueue_, translateKey(event.keyCode), KeyState::Down);
+    const auto key = translateKey(event);
+    enqueueKey(*eventQueue_, key, KeyState::Down);
 
     const auto modifiers = event.modifierFlags;
     if ((modifiers & NSEventModifierFlagCommand) != 0) {
@@ -245,6 +264,11 @@ NSString* filterControlCharacters(NSString* text)
         return;
     }
     if ((modifiers & NSEventModifierFlagControl) != 0) {
+        return;
+    }
+
+    // NOTE: AppKit may report a space for these input source keys.
+    if ((key == Keys::Eisu) || (key == Keys::KanaMode)) {
         return;
     }
 
@@ -270,12 +294,12 @@ NSString* filterControlCharacters(NSString* text)
 
 - (void)keyUp:(NSEvent*)event
 {
-    enqueueKey(*eventQueue_, translateKey(event.keyCode), KeyState::Up);
+    enqueueKey(*eventQueue_, translateKey(event), KeyState::Up);
 }
 
 - (void)flagsChanged:(NSEvent*)event
 {
-    const auto key = translateKey(event.keyCode);
+    const auto key = translateKey(event);
     const auto flag = translateKeyToModifierFlag(key);
     if (flag != 0) {
         const auto state = ((event.modifierFlags & flag) != 0) ? KeyState::Down : KeyState::Up;
@@ -292,7 +316,7 @@ NSString* filterControlCharacters(NSString* text)
     }
 
     // NOTE: The app menu may consume these before the view sees keyDown:.
-    switch (translateKey(event.keyCode)) {
+    switch (translateKey(event)) {
     case Keys::A:
     case Keys::C:
     case Keys::V:

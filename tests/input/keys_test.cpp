@@ -24,6 +24,7 @@ TEST_CASE("Keys")
         REQUIRE(toUnderlying(Keys::A) != toUnderlying(Keys::B));
         REQUIRE(toUnderlying(Keys::A) != toUnderlying(Keys::Space));
         REQUIRE(toUnderlying(Keys::Enter) != toUnderlying(Keys::Escape));
+        REQUIRE(toUnderlying(Keys::Eisu) != toUnderlying(Keys::NonConvert));
     }
     SUBCASE("letter keys")
     {
@@ -69,7 +70,7 @@ TEST_CASE("Keys")
     }
     SUBCASE("max key value")
     {
-        constexpr pomdog::u8 maxKeyValue = 140U;
+        constexpr pomdog::u8 maxKeyValue = 141U;
         static_assert(maxKeyValue == pomdog::MaxKeysCount);
         REQUIRE(toUnderlying(Keys::Unknown) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::BackSpace) < maxKeyValue);
@@ -92,6 +93,7 @@ TEST_CASE("Keys")
         REQUIRE(toUnderlying(Keys::Convert) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::NonConvert) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::KanaMode) < maxKeyValue);
+        REQUIRE(toUnderlying(Keys::Eisu) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::KanjiMode) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::HangulMode) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::Comma) < maxKeyValue);
