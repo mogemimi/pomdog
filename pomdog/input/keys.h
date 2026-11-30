@@ -354,16 +354,16 @@ enum class Keys : u8 {
     NonConvert = 114,
 
     /// "Kana" (katakana/hiragana/romaji) key on Japanese keyboard
-    KanaMode = 115,
+    Kana = 115,
 
     /// "Kanji" key on Japanese keyboard, "Hanja" key on Korean keyboard
-    KanjiMode = 116,
+    Kanji = 116,
 
     /// "Hangul" key on Korean keyboard
-    HangulMode = 117,
+    Hangul = 117,
 
     /// "Junja" key on Korean keyboard
-    JunjaMode = 118,
+    Junja = 118,
 
     /// ISO key between the left Shift and Z keys
     IntlBackslash = 119,

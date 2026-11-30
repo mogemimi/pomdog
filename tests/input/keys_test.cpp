@@ -92,10 +92,10 @@ TEST_CASE("Keys")
         REQUIRE(toUnderlying(Keys::RightSuper) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::Convert) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::NonConvert) < maxKeyValue);
-        REQUIRE(toUnderlying(Keys::KanaMode) < maxKeyValue);
+        REQUIRE(toUnderlying(Keys::Kana) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::Eisu) < maxKeyValue);
-        REQUIRE(toUnderlying(Keys::KanjiMode) < maxKeyValue);
-        REQUIRE(toUnderlying(Keys::HangulMode) < maxKeyValue);
+        REQUIRE(toUnderlying(Keys::Kanji) < maxKeyValue);
+        REQUIRE(toUnderlying(Keys::Hangul) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::Comma) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::Equals) < maxKeyValue);
         REQUIRE(toUnderlying(Keys::Semicolon) < maxKeyValue);

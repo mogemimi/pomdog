@@ -261,9 +261,9 @@ translateKey(Display* display, unsigned int keyCode)
     // case XK_ISO_Level3_Shift:
     //     return Keys::RightAlt;
     // case XK_Kanji:
-    //     return Keys::KanjiMode;
+    //     return Keys::Kanji;
     // case XK_kana_switch:
-    //     return Keys::KanaMode;
+    //     return Keys::Kana;
     default:
         break;
     }

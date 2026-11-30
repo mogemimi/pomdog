@@ -71,11 +71,11 @@ translateKeyFromKeyCode(unsigned long keyCode) noexcept
         Keys::LeftAlt,         // 0x12: DOM_VK_ALT
         Keys::Pause,           // 0x13: DOM_VK_PAUSE
         Keys::CapsLock,        // 0x14: DOM_VK_CAPS_LOCK
-        Keys::KanaMode,        // 0x15: DOM_VK_KANA
-        Keys::Unknown,         // 0x16: DOM_VK_EISU
-        Keys::JunjaMode,       // 0x17: DOM_VK_JUNJA
+        Keys::Kana,            // 0x15: DOM_VK_KANA
+        Keys::Unknown,         // 0x16: DOM_VK_EISU or VK_IME_ON
+        Keys::Junja,           // 0x17: DOM_VK_JUNJA
         Keys::Unknown,         // 0x18: DOM_VK_FINAL
-        Keys::KanjiMode,       // 0x19: DOM_VK_KANJI
+        Keys::Kanji,           // 0x19: DOM_VK_KANJI
         Keys::Unknown,         // 0x1A:
         Keys::Escape,          // 0x1B: DOM_VK_ESCAPE
         Keys::Convert,         // 0x1C: DOM_VK_CONVERT

@@ -41,11 +41,11 @@ translateKey(USHORT keyCode) noexcept
         Keys::LeftAlt,         // 0x12: VK_MENU
         Keys::Pause,           // 0x13: VK_PAUSE
         Keys::CapsLock,        // 0x14: VK_CAPITAL
-        Keys::KanaMode,        // 0x15: VK_KANA, VK_HANGUL
+        Keys::Kana,            // 0x15: VK_KANA, VK_HANGUL
         Keys::Unknown,         // 0x16: VK_IME_ON
-        Keys::JunjaMode,       // 0x17: VK_JUNJA
+        Keys::Junja,           // 0x17: VK_JUNJA
         Keys::Unknown,         // 0x18: VK_FINAL
-        Keys::KanjiMode,       // 0x19: VK_KANJI, VK_HANJA
+        Keys::Kanji,           // 0x19: VK_KANJI, VK_HANJA
         Keys::Unknown,         // 0x1A: VK_IME_OFF
         Keys::Escape,          // 0x1B: VK_ESCAPE
         Keys::Convert,         // 0x1C: VK_CONVERT
@@ -266,7 +266,7 @@ translateKey(USHORT keyCode) noexcept
         // Keys::Unknown,      // 0xF3: VK_OEM_AUTO, "Hankaku" key on Japanese keyboard
         // Keys::Unknown,      // 0xF4: VK_OEM_ENLW, "Zenkaku" key on Japanese keyboard
         // Keys::Unknown,      // 0xF5: VK_OEM_BACKTAB, "Romanji" key on Japanese keyboard
-        // Keys::Unknown,      // 0xF6: VK_ATTN, "KanaMode" key on Japanese keyboard
+        // Keys::Unknown,      // 0xF6: VK_ATTN, "Kana" key on Japanese keyboard
     }};
 
     if (const auto index = static_cast<size_t>(keyCode); index < keyTable.size()) {

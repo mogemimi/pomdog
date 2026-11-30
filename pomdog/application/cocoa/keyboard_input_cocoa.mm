@@ -141,7 +141,7 @@ translateKey(NSEvent* event)
         Keys::F9,              // 0x65: kVK_F9
         Keys::Eisu,            // 0x66: kVK_JIS_Eisu
         Keys::F11,             // 0x67: kVK_F11
-        Keys::KanaMode,        // 0x68: kVK_JIS_Kana
+        Keys::Kana,            // 0x68: kVK_JIS_Kana
         Keys::F13,             // 0x69: kVK_F13
         Keys::F16,             // 0x6A: kVK_F16
         Keys::F14,             // 0x6B: kVK_F14
@@ -268,7 +268,7 @@ NSString* filterControlCharacters(NSString* text)
     }
 
     // NOTE: AppKit may report a space for these input source keys.
-    if ((key == Keys::Eisu) || (key == Keys::KanaMode)) {
+    if ((key == Keys::Eisu) || (key == Keys::Kana)) {
         return;
     }
 
