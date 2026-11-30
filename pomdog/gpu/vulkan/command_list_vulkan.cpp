@@ -246,6 +246,9 @@ void CommandListVulkan::reset()
     isDiscarded_ = false;
     usesBackBuffer_ = false;
     fatalError_.reset();
+#if defined(POMDOG_DEBUG_BUILD)
+    isInRenderPassScope_ = false;
+#endif
 
     // NOTE: Reset descriptor pool for this frame
     if (descriptorPool_ != nullptr) {
@@ -265,6 +268,7 @@ void CommandListVulkan::draw(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
@@ -289,6 +293,7 @@ void CommandListVulkan::drawIndexed(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
@@ -316,6 +321,7 @@ void CommandListVulkan::drawInstanced(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
@@ -342,6 +348,7 @@ void CommandListVulkan::drawIndexedInstanced(
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
@@ -405,6 +412,14 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
     // NOTE: Color attachments after the first null texture are ignored.
     POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));
     POMDOG_ASSERT(RenderPassHelper::hasValidBackBufferAttachments(renderPass));
+    POMDOG_ASSERT(!renderPass.viewport.has_value() || ((renderPass.viewport->width > 0) && (renderPass.viewport->height > 0)));
+
+    if (isInRenderPass_) {
+        endRenderPass();
+    }
+#if defined(POMDOG_DEBUG_BUILD)
+    isInRenderPassScope_ = true;
+#endif
 
     if (isDiscarded_) {
         return;
@@ -412,10 +427,6 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
-
-    if (isInRenderPass_) {
-        endRenderPass();
-    }
 
     if ((swapChain_ != nullptr) && (swapChain_->isOutOfDate() || (swapChain_->getFatalError() != nullptr))) {
         isDiscarded_ = true;
@@ -558,12 +569,8 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
     // NOTE: Each pass starts with a viewport and scissor rectangle that cover the
     // entire attachment unless the caller supplies them, as Metal and WebGPU do.
     const Rect2D bounds{0, 0, static_cast<i32>(extent.width), static_cast<i32>(extent.height)};
-    if (const auto viewport = renderPass.viewport.value_or(Viewport{bounds}); (viewport.width > 0) && (viewport.height > 0)) {
-        setViewport(viewport);
-    }
-    if (const auto scissorRect = renderPass.scissorRect.value_or(bounds); (scissorRect.width > 0) && (scissorRect.height > 0)) {
-        setScissorRect(scissorRect);
-    }
+    setViewport(renderPass.viewport.value_or(Viewport{bounds}));
+    setScissorRect(renderPass.scissorRect.value_or(bounds));
 }
 
 void CommandListVulkan::endRenderPass()
@@ -572,12 +579,24 @@ void CommandListVulkan::endRenderPass()
         vkCmdEndRenderPass(commandBuffer_);
         isInRenderPass_ = false;
     }
+#if defined(POMDOG_DEBUG_BUILD)
+    isInRenderPassScope_ = false;
+#endif
 }
 
 void CommandListVulkan::setViewport(const Viewport& viewportIn)
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+
+    POMDOG_ASSERT(isInRenderPassScope_);
+
+    // NOTE: Vulkan requires a viewport with a positive width and height.
+    POMDOG_ASSERT((viewportIn.width > 0) && (viewportIn.height > 0));
+
+    if (isDiscarded_) {
+        return;
+    }
 
     VkViewport viewport = {};
     viewport.x = static_cast<f32>(viewportIn.topLeftX);
@@ -595,6 +614,12 @@ void CommandListVulkan::setScissorRect(const Rect2D& rect)
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
 
+    POMDOG_ASSERT(isInRenderPassScope_);
+
+    if (isDiscarded_) {
+        return;
+    }
+
     VkRect2D scissor = {};
     scissor.offset.x = rect.x;
     scissor.offset.y = rect.y;
@@ -608,6 +633,7 @@ void CommandListVulkan::setBlendFactor(const Vector4& blendFactor)
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
 
     const f32 constants[4] = {
         blendFactor.x,
@@ -633,6 +659,7 @@ void CommandListVulkan::setVertexBuffer(
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(vertexBuffer != nullptr);
 
     auto nativeBuffer = dynamic_cast<BufferVulkan*>(vertexBuffer->getBuffer());
@@ -654,6 +681,7 @@ void CommandListVulkan::setIndexBuffer(
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(indexBuffer != nullptr);
 
     auto nativeBuffer = dynamic_cast<BufferVulkan*>(indexBuffer->getBuffer());
@@ -673,6 +701,7 @@ void CommandListVulkan::setPipelineState(
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(pipelineState != nullptr);
 
     pipelineState_ = std::dynamic_pointer_cast<PipelineStateVulkan>(pipelineState);
@@ -692,6 +721,7 @@ void CommandListVulkan::setConstantBuffer(
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(constantBuffer != nullptr);
     POMDOG_ASSERT(index < kMaxConstantBufferSlots);
 
@@ -713,6 +743,7 @@ void CommandListVulkan::setConstantBuffer(
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
     POMDOG_ASSERT(isRecording_);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(constantBuffer != nullptr);
     POMDOG_ASSERT(index < kMaxConstantBufferSlots);
 
@@ -733,6 +764,7 @@ void CommandListVulkan::setConstantBuffer(
 void CommandListVulkan::setTexture(u32 index)
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(index < kMaxTextureSlots);
 
     boundTextures_[index] = nullptr;
@@ -744,6 +776,7 @@ void CommandListVulkan::setTexture(
     const std::shared_ptr<gpu::Texture>& texture)
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(texture != nullptr);
     POMDOG_ASSERT(index < kMaxTextureSlots);
 
@@ -761,6 +794,7 @@ void CommandListVulkan::setSamplerState(
     const std::shared_ptr<SamplerState>& samplerState)
 {
     POMDOG_ASSERT(commandBuffer_ != nullptr);
+    POMDOG_ASSERT(isInRenderPassScope_);
     POMDOG_ASSERT(samplerState != nullptr);
     POMDOG_ASSERT(index < kMaxTextureSlots);
 

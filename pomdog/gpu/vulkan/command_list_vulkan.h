@@ -62,6 +62,7 @@ private:
     std::vector<CachedRenderPass> renderPassCache_;
     std::vector<CachedFramebuffer> framebufferCache_;
     std::unique_ptr<Error> fatalError_;
+
     ::VkIndexType indexType_ = {};
     bool isRecording_ = false;
     bool isInRenderPass_ = false;
@@ -70,6 +71,9 @@ private:
     bool usesBackBuffer_ = false;
 #if defined(POMDOG_DEBUG_BUILD)
     RenderPassDescVulkan renderPassDesc_ = {};
+
+    /// True between beginRenderPass() and endRenderPass(), even for a discarded pass.
+    bool isInRenderPassScope_ = false;
 #endif
 
     void flushDescriptorSets();
