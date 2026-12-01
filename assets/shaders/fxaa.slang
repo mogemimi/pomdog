@@ -136,9 +136,9 @@ float3 FxaaPixelShader(
     // to keep the pixels that pass the exact test below. Brighter and darker
     // neighbors in one block can cancel out, but then the center lies between
     // them, and the midtone test below would skip the pixel anyway.
+    float lumaBlockNW = FxaaSampleLuma(tex, posM - rcpFrame * 0.5);
+    float lumaBlockSE = FxaaSampleLuma(tex, posM + rcpFrame * 0.5);
     {
-        float lumaBlockNW = FxaaSampleLuma(tex, posM - rcpFrame * 0.5);
-        float lumaBlockSE = FxaaSampleLuma(tex, posM + rcpFrame * 0.5);
         float blockContrast = max(abs(lumaBlockNW - lumaM), abs(lumaBlockSE - lumaM)) * 4.0;
         float lumaBlockMax = max(max(lumaBlockNW, lumaBlockSE), lumaM);
         if (blockContrast < max(edgeThresholdMin, lumaBlockMax * edgeThreshold)) {
@@ -169,10 +169,13 @@ float3 FxaaPixelShader(
         return rgbM;
     }
 
-    float lumaNW = FxaaSampleLumaOffset(tex, posM, int2(-1, -1));
+    // NOTE: Each block of the coarse test is the average of a corner and three
+    // texels that the cross already has. Bilinear filtering and luma are both
+    // linear, so the corner follows from the block without fetching it.
+    float lumaNW = lumaBlockNW * 4.0 - (lumaN + lumaW + lumaM);
+    float lumaSE = lumaBlockSE * 4.0 - (lumaS + lumaE + lumaM);
     float lumaNE = FxaaSampleLumaOffset(tex, posM, int2(1, -1));
     float lumaSW = FxaaSampleLumaOffset(tex, posM, int2(-1, 1));
-    float lumaSE = FxaaSampleLumaOffset(tex, posM, int2(1, 1));
 
     // NOTE: Compare the second derivatives across rows and across columns to
     // tell whether the edge runs horizontally or vertically.
