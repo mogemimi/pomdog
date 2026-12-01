@@ -1,6 +1,6 @@
 # fxc-wrapper
 
-A thin wrapper around Microsoft's `fxc.exe` (the legacy HLSL compiler for Direct3D 11 / Shader Model 4.0) that suppresses the verbose success message emitted on every successful compilation.
+A thin wrapper around Microsoft's `fxc.exe` (the legacy HLSL compiler for Direct3D 11 / Shader Model 4.0) that suppresses the verbose success message emitted on every successful compilation, and the warnings listed in [Suppressed warnings](#suppressed-warnings).
 
 ## Background
 
@@ -16,7 +16,7 @@ This message is written to stdout and cannot be suppressed by any fxc option (in
 
 1. Running `fxc.exe` with all arguments passed through unchanged
 2. Capturing stdout and filtering out lines that start with `compilation object save succeeded`
-3. Forwarding stderr as-is (which contains error and warning messages)
+3. Forwarding stderr (which contains error and warning messages), except for the [suppressed warnings](#suppressed-warnings)
 4. Preserving the exit code of `fxc.exe`
 
 ## Installation
@@ -60,4 +60,12 @@ rule compile_dxbc
 |----------|----------|
 | fxc succeeds | Strips `compilation object save succeeded; see ...` from stdout. Produces no output. |
 | fxc fails | Forwards stderr (error messages) as-is. Exits with fxc's exit code. |
-| fxc emits warnings | Forwards stderr (warnings) as-is. Strips success message from stdout. |
+| fxc emits warnings | Forwards stderr (warnings), except for the [suppressed warnings](#suppressed-warnings). Strips success message from stdout. |
+
+## Suppressed warnings
+
+`fxc-wrapper` drops the following warnings from stderr. The shader pipeline causes them by design, and fxc still compiles the shader as intended.
+
+| Warning | Reason |
+|---------|--------|
+| X3557: loop only executes for 1 iteration(s), forcing loop to unroll | slangc turns a function with an early return into a loop that runs once, which spirv-cross writes as `do { ... } while (false)`. fxc unrolls the loop. |
