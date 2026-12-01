@@ -1,10 +1,17 @@
 // Copyright mogemimi. Distributed under the MIT license.
 
 #include "pomdog/gpu/direct3d11/render_target2d_direct3d11.h"
+#include "pomdog/basic/conditional_compilation.h"
+#include "pomdog/gpu/backends/surface_format_helper.h"
 #include "pomdog/gpu/dxgi/dxgi_format_helper.h"
 #include "pomdog/math/rect2d.h"
 #include "pomdog/utility/assert.h"
 #include "pomdog/utility/exception.h"
+
+POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
+#include <algorithm>
+#include <cstring>
+POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
 namespace pomdog::gpu::detail::direct3d11 {
 namespace {
@@ -256,7 +263,26 @@ void RenderTarget2DDirect3D11::getData(void* result, std::size_t offsetInBytes, 
 
     POMDOG_ASSERT(result != nullptr);
     POMDOG_ASSERT(sizeInBytes > 0);
-    std::memcpy(result, reinterpret_cast<const BYTE*>(mappedResource.pData) + offsetInBytes, sizeInBytes);
+
+    // NOTE: A mapped row can end with padding, so copy the requested range of the
+    // tightly packed rows one row at a time.
+    const auto rowBytes = static_cast<std::size_t>(pixelWidth_) * static_cast<std::size_t>(SurfaceFormatHelper::toBytesPerBlock(format_));
+    POMDOG_ASSERT(rowBytes > 0);
+    POMDOG_ASSERT(offsetInBytes + sizeInBytes <= rowBytes * static_cast<std::size_t>(pixelHeight_));
+
+    auto* destination = static_cast<BYTE*>(result);
+    const auto* source = static_cast<const BYTE*>(mappedResource.pData);
+    std::size_t offset = offsetInBytes;
+    std::size_t remaining = sizeInBytes;
+    while (remaining > 0) {
+        const auto row = offset / rowBytes;
+        const auto column = offset % rowBytes;
+        const auto count = std::min(remaining, rowBytes - column);
+        std::memcpy(destination, source + (row * mappedResource.RowPitch) + column, count);
+        destination += count;
+        offset += count;
+        remaining -= count;
+    }
 
     POMDOG_ASSERT(mappedTexture != nullptr);
     deviceContext->Unmap(mappedTexture.Get(), 0);
