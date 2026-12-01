@@ -290,9 +290,6 @@ void PostProcessCompositor::draw(
         commandList.endRenderPass();
         std::swap(readTarget, writeTarget);
     }
-
-    // Unbind texture
-    commandList.setTexture(0);
 }
 
 bool PostProcessCompositor::canSkipPostProcess() const noexcept
