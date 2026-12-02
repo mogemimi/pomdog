@@ -3,6 +3,8 @@
 package main
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,9 +27,14 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// smallCorpusWarningLine is the warning that zstd --train prints when the
+// training data is small.
+const smallCorpusWarningLine = "WARNING: The maximum dictionary size 4096 is too large compared to the source size 26179! size(source)/size(dictionary) = 6.391357, but it should be >= 10! This may lead to a subpar dictionary! We recommend training on sources at least 10x, and preferably 100x the size of the dictionary! \n"
+
 // fakeZstd writes its arguments to the file after -o and gives the file an old
 // modification time, as zstd copies the time of its input. With the "fail"
-// mode, it fails without writing the file.
+// mode, it fails without writing the file. With the "warn" mode, it also prints
+// the warning about small training data and another line to stderr.
 func fakeZstd(mode string, args []string) int {
 	output, err := outputFile(args)
 	if err != nil {
@@ -36,6 +43,10 @@ func fakeZstd(mode string, args []string) int {
 	if mode == "fail" {
 		fmt.Fprintln(os.Stderr, "fake zstd failed")
 		return 7
+	}
+	if mode == "warn" {
+		fmt.Fprint(os.Stderr, smallCorpusWarningLine)
+		fmt.Fprintln(os.Stderr, "fake zstd warning")
 	}
 	if err := os.WriteFile(output, []byte(strings.Join(args, " ")), 0o644); err != nil {
 		return 3
@@ -52,7 +63,7 @@ func TestRunTouchesOutput(t *testing.T) {
 	args := []string{"-q", "-f", "-19", "a.json", "-o", output}
 
 	start := time.Now().Add(-time.Second)
-	exitCode, err := run(os.Args[0], args)
+	exitCode, err := run(os.Args[0], args, os.Stderr)
 	if err != nil || exitCode != 0 {
 		t.Fatalf("run() = %d, %v, want 0, nil", exitCode, err)
 	}
@@ -74,16 +85,34 @@ func TestRunTouchesOutput(t *testing.T) {
 	}
 }
 
+func TestRunDropsSmallCorpusWarning(t *testing.T) {
+	t.Setenv(fakeZstdEnv, "warn")
+	output := filepath.Join(t.TempDir(), "1.dict")
+
+	var stderr bytes.Buffer
+	exitCode, err := run(os.Args[0], []string{"--train", "-q", "-o", output, "--filelist=files"}, &stderr)
+	if err != nil || exitCode != 0 {
+		t.Fatalf("run() = %d, %v, want 0, nil", exitCode, err)
+	}
+	if got, want := stderr.String(), "fake zstd warning\n"; got != want {
+		t.Errorf("stderr is %q, want %q", got, want)
+	}
+}
+
 func TestRunFailure(t *testing.T) {
 	t.Setenv(fakeZstdEnv, "fail")
 	output := filepath.Join(t.TempDir(), "a.json.zst")
 
-	exitCode, err := run(os.Args[0], []string{"-q", "a.json", "-o", output})
+	var stderr bytes.Buffer
+	exitCode, err := run(os.Args[0], []string{"-q", "a.json", "-o", output}, &stderr)
 	if err != nil {
 		t.Fatalf("run() failed: %v", err)
 	}
 	if exitCode != 7 {
 		t.Errorf("exit code %d, want the exit code 7 of zstd", exitCode)
+	}
+	if got, want := stderr.String(), "fake zstd failed\n"; got != want {
+		t.Errorf("stderr is %q, want %q", got, want)
 	}
 	if _, err := os.Stat(output); !os.IsNotExist(err) {
 		t.Errorf("os.Stat() = %v, want no output file", err)
@@ -112,5 +141,46 @@ func TestOutputFile(t *testing.T) {
 		if err != nil || got != tc.want {
 			t.Errorf("outputFile(%q) = %q, %v, want %q", tc.args, got, err, tc.want)
 		}
+	}
+}
+
+func TestForwardStderr(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"zstd: error\n", "zstd: error\n"},
+		{smallCorpusWarningLine, ""},
+		{"a\n" + smallCorpusWarningLine + "b\n", "a\nb\n"},
+		{"a\r\n" + strings.ReplaceAll(smallCorpusWarningLine, "\n", "\r\n") + "b\r\n", "a\r\nb\r\n"},
+		{"a\nno newline at the end", "a\nno newline at the end"},
+		{"zstd: WARNING: The maximum dictionary size\n", "zstd: WARNING: The maximum dictionary size\n"},
+	} {
+		var dst bytes.Buffer
+		if err := forwardStderr(&dst, strings.NewReader(tc.in)); err != nil {
+			t.Errorf("forwardStderr(%q) failed: %v", tc.in, err)
+			continue
+		}
+		if got := dst.String(); got != tc.want {
+			t.Errorf("forwardStderr(%q) wrote %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// failingWriter fails every write.
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) {
+	return 0, errors.New("write failed")
+}
+
+func TestForwardStderrReadsAllAfterWriteError(t *testing.T) {
+	src := strings.NewReader(strings.Repeat("zstd: error\n", 100000))
+	if err := forwardStderr(failingWriter{}, src); err == nil {
+		t.Errorf("forwardStderr() succeeded, want the write error")
+	}
+	if src.Len() != 0 {
+		t.Errorf("forwardStderr() left %d bytes unread, want none", src.Len())
 	}
 }
