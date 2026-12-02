@@ -24,6 +24,9 @@ public:
     virtual ~ImageEffectPreRenderable();
 
     /// Performs a pre-render pass before the main post-processing chain.
+    ///
+    /// The compositor calls it outside a render pass. Begin a render pass, set the state
+    /// that `draw` needs, call `draw` to draw a full-screen quad, and end the pass.
     virtual void preRender(
         gpu::CommandList& commandList,
         const std::shared_ptr<gpu::ConstantBuffer>& constantBuffer,
