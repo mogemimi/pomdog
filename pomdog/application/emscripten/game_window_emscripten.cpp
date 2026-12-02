@@ -15,6 +15,7 @@
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -328,14 +329,19 @@ private:
         f64 cssHeight = 0.0;
         emscripten_get_element_css_size(targetCanvas_.c_str(), &cssWidth, &cssHeight);
 
-        const i32 logicalW = static_cast<i32>(std::lround(cssWidth));
-        const i32 logicalH = static_cast<i32>(std::lround(cssHeight));
+        // NOTE: Clamp the size to 1x1, as the Win32 backend does. A canvas that is
+        // not displayed, such as one inside an element with `display: none`, has a
+        // zero CSS size, but the graphics backends and render targets require a
+        // positive back buffer, and game code divides by the client size. Nothing
+        // is visible in that state.
+        const i32 logicalW = std::max(static_cast<i32>(std::lround(cssWidth)), 1);
+        const i32 logicalH = std::max(static_cast<i32>(std::lround(cssHeight)), 1);
 
         const f32 rawRatio = queryRawPixelRatioFromBrowser();
         const f32 effRatio = computeEffectivePixelRatio(highDPI_, rawRatio);
 
-        const i32 physW = static_cast<i32>(std::lround(static_cast<f32>(logicalW) * effRatio));
-        const i32 physH = static_cast<i32>(std::lround(static_cast<f32>(logicalH) * effRatio));
+        const i32 physW = toPhysicalPixels(logicalW, effRatio);
+        const i32 physH = toPhysicalPixels(logicalH, effRatio);
 
         platformLiveMetrics_.clientBounds = Rect2D{0, 0, logicalW, logicalH};
         platformLiveMetrics_.backBufferWidth = physW;
@@ -352,9 +358,16 @@ private:
         if (logicalW <= 0 || logicalH <= 0) {
             return;
         }
-        const i32 physW = static_cast<i32>(std::lround(static_cast<f32>(logicalW) * effRatio));
-        const i32 physH = static_cast<i32>(std::lround(static_cast<f32>(logicalH) * effRatio));
+        const i32 physW = toPhysicalPixels(logicalW, effRatio);
+        const i32 physH = toPhysicalPixels(logicalH, effRatio);
         emscripten_set_canvas_element_size(targetCanvas_.c_str(), physW, physH);
+    }
+
+    /// Converts a logical size to physical pixels, at least one.
+    [[nodiscard]] static i32
+    toPhysicalPixels(i32 logical, f32 effRatio) noexcept
+    {
+        return std::max(static_cast<i32>(std::lround(static_cast<f32>(logical) * effRatio)), 1);
     }
 
     void applyClientBounds(const Rect2D& clientBoundsIn) noexcept
@@ -369,8 +382,8 @@ private:
             clientBoundsIn.height,
         };
         platformLiveMetrics_.pixelRatio = effRatio;
-        platformLiveMetrics_.backBufferWidth = static_cast<i32>(std::lround(static_cast<f32>(clientBoundsIn.width) * effRatio));
-        platformLiveMetrics_.backBufferHeight = static_cast<i32>(std::lround(static_cast<f32>(clientBoundsIn.height) * effRatio));
+        platformLiveMetrics_.backBufferWidth = toPhysicalPixels(clientBoundsIn.width, effRatio);
+        platformLiveMetrics_.backBufferHeight = toPhysicalPixels(clientBoundsIn.height, effRatio);
 
         // NOTE: Update the canvas CSS size to match the requested logical
         // size, then size the backing buffer to physical pixels.
