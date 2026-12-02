@@ -40,4 +40,11 @@ hasValidBackBufferAttachments(const RenderPass& renderPass) noexcept;
 [[nodiscard]] bool
 isScissorRectInsideAttachment(const Rect2D& scissorRect, i32 attachmentWidth, i32 attachmentHeight) noexcept;
 
+/// Returns whether depthClearValue lies in [0, 1]. NaN does not.
+///
+/// Vulkan and WebGPU reject a depth clear value outside that range. Backends check it in
+/// debug builds so that the mistake also stops on the others.
+[[nodiscard]] bool
+isDepthClearValueInRange(f32 depthClearValue) noexcept;
+
 } // namespace pomdog::gpu::detail::RenderPassHelper

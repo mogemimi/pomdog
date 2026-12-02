@@ -421,6 +421,7 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
     // NOTE: Depth-only passes are not supported yet, so slot zero needs a texture.
     POMDOG_ASSERT(renderPass.colorAttachments.front().texture != nullptr);
     POMDOG_ASSERT(!renderPass.depthStencilAttachment.has_value() || (renderPass.depthStencilAttachment->texture != nullptr));
+    POMDOG_ASSERT(!renderPass.depthStencilAttachment.has_value() || RenderPassHelper::isDepthClearValueInRange(renderPass.depthStencilAttachment->depthClearValue));
 
     // NOTE: Color attachments after the first null texture are ignored.
     POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));

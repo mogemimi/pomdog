@@ -510,11 +510,9 @@ void GraphicsContextDirect3D11::setViewport(const Viewport& viewportIn)
 void GraphicsContextDirect3D11::setScissorRect(const Rect2D& scissorRect)
 {
 #if defined(POMDOG_DEBUG_BUILD)
-    // NOTE: Outside a pass, the next pass sets its own scissor rectangle.
-    if (!renderTargets_.empty()) {
-        const auto bounds = renderTargets_.front()->getBounds();
-        POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(scissorRect, bounds.width, bounds.height));
-    }
+    POMDOG_ASSERT(!renderTargets_.empty());
+    const auto bounds = renderTargets_.front()->getBounds();
+    POMDOG_ASSERT(RenderPassHelper::isScissorRectInsideAttachment(scissorRect, bounds.width, bounds.height));
 #endif
 
     D3D11_RECT rect;

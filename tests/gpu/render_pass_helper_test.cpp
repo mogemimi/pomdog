@@ -20,6 +20,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <ostream>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
+using pomdog::f32;
 using pomdog::i32;
 using pomdog::Rect2D;
 using pomdog::gpu::ColorAttachment;
@@ -271,6 +272,27 @@ TEST_CASE("RenderPassHelper::isScissorRectInsideAttachment")
     {
         REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{1, 0, maxI32, 1}, maxI32, maxI32));
         REQUIRE_FALSE(RenderPassHelper::isScissorRectInsideAttachment(Rect2D{0, 1, 1, maxI32}, maxI32, maxI32));
+    }
+}
+
+TEST_CASE("RenderPassHelper::isDepthClearValueInRange")
+{
+    SUBCASE("values from 0 to 1")
+    {
+        REQUIRE(RenderPassHelper::isDepthClearValueInRange(0.0f));
+        REQUIRE(RenderPassHelper::isDepthClearValueInRange(0.5f));
+        REQUIRE(RenderPassHelper::isDepthClearValueInRange(1.0f));
+        REQUIRE(RenderPassHelper::isDepthClearValueInRange(-0.0f));
+    }
+    SUBCASE("values outside the range")
+    {
+        REQUIRE_FALSE(RenderPassHelper::isDepthClearValueInRange(-0.001f));
+        REQUIRE_FALSE(RenderPassHelper::isDepthClearValueInRange(1.001f));
+        REQUIRE_FALSE(RenderPassHelper::isDepthClearValueInRange(std::numeric_limits<f32>::infinity()));
+    }
+    SUBCASE("NaN")
+    {
+        REQUIRE_FALSE(RenderPassHelper::isDepthClearValueInRange(std::numeric_limits<f32>::quiet_NaN()));
     }
 }
 

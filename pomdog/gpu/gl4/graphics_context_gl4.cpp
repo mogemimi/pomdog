@@ -1005,8 +1005,7 @@ void GraphicsContextGL4::beginRenderPass(const RenderPass& renderPass)
     if (hasDepth && (depthStencilAttachment->depthLoadOp == AttachmentLoadOp::Clear)) {
         beginClear();
         glDepthMask(GL_TRUE);
-        const auto depth = std::clamp(depthStencilAttachment->depthClearValue, 0.0f, 1.0f);
-        glClearBufferfv(GL_DEPTH, 0, &depth);
+        glClearBufferfv(GL_DEPTH, 0, &depthStencilAttachment->depthClearValue);
     }
     if (hasStencil && (depthStencilAttachment->stencilLoadOp == AttachmentLoadOp::Clear)) {
         beginClear();

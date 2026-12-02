@@ -53,4 +53,9 @@ bool isScissorRectInsideAttachment(const Rect2D& scissorRect, i32 attachmentWidt
     return (right <= attachmentWidth) && (bottom <= attachmentHeight);
 }
 
+bool isDepthClearValueInRange(f32 depthClearValue) noexcept
+{
+    return (depthClearValue >= 0.0f) && (depthClearValue <= 1.0f);
+}
+
 } // namespace pomdog::gpu::detail::RenderPassHelper
