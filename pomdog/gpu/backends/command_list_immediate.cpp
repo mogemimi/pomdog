@@ -236,6 +236,7 @@ void CommandListImmediate::reset()
     commands_.clear();
     renderPassCommands_.clear();
     needToEndRenderPass_ = false;
+    isViewportEmpty_ = false;
 
     // NOTE: 16KB
     allocator_.reset(1024 * 16);
@@ -246,6 +247,9 @@ void CommandListImmediate::draw(
     u32 startVertexLocation)
 {
     POMDOG_ASSERT(needToEndRenderPass_);
+    if (isViewportEmpty_) {
+        return;
+    }
     flushRenderPassCommands();
 
     POMDOG_ASSERT(vertexCount >= 1);
@@ -260,6 +264,9 @@ void CommandListImmediate::drawIndexed(
     u32 startIndexLocation)
 {
     POMDOG_ASSERT(needToEndRenderPass_);
+    if (isViewportEmpty_) {
+        return;
+    }
     flushRenderPassCommands();
 
     POMDOG_ASSERT(indexCount >= 1);
@@ -276,6 +283,9 @@ void CommandListImmediate::drawInstanced(
     u32 startInstanceLocation)
 {
     POMDOG_ASSERT(needToEndRenderPass_);
+    if (isViewportEmpty_) {
+        return;
+    }
     flushRenderPassCommands();
 
     POMDOG_ASSERT(vertexCountPerInstance >= 1);
@@ -294,6 +304,9 @@ void CommandListImmediate::drawIndexedInstanced(
     u32 startInstanceLocation)
 {
     POMDOG_ASSERT(needToEndRenderPass_);
+    if (isViewportEmpty_) {
+        return;
+    }
     flushRenderPassCommands();
 
     POMDOG_ASSERT(indexCountPerInstance >= 1);
@@ -314,9 +327,17 @@ void CommandListImmediate::beginRenderPass(RenderPass renderPass)
     // NOTE: Backends ignore color attachments after the first null texture.
     POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));
     POMDOG_ASSERT(RenderPassHelper::hasValidBackBufferAttachments(renderPass));
+    POMDOG_ASSERT(!renderPass.viewport.has_value() || ((renderPass.viewport->width >= 0) && (renderPass.viewport->height >= 0)));
 
     if (needToEndRenderPass_) {
         endRenderPass();
+    }
+
+    // NOTE: A viewport with zero width or height draws nothing. The backends require a
+    // positive viewport, so the pass keeps its default viewport and skips the draws.
+    isViewportEmpty_ = renderPass.viewport.has_value() && ((renderPass.viewport->width == 0) || (renderPass.viewport->height == 0));
+    if (isViewportEmpty_) {
+        renderPass.viewport = std::nullopt;
     }
 
     auto command = memory::placementNew<BeginRenderPassCommand>(allocator_);
@@ -339,6 +360,13 @@ void CommandListImmediate::endRenderPass()
 void CommandListImmediate::setViewport(const Viewport& viewport)
 {
     POMDOG_ASSERT(needToEndRenderPass_);
+    POMDOG_ASSERT((viewport.width >= 0) && (viewport.height >= 0));
+
+    // NOTE: Skip the draws while the viewport is empty instead of passing it to the backend.
+    isViewportEmpty_ = (viewport.width == 0) || (viewport.height == 0);
+    if (isViewportEmpty_) {
+        return;
+    }
     auto command = memory::placementNew<SetViewportCommand>(allocator_);
     command->viewport = viewport;
     renderPassCommands_.push_back(std::move(command));

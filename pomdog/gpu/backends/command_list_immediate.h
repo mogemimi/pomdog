@@ -36,6 +36,9 @@ private:
     std::vector<unsafe_ptr<const GraphicsCommand>> renderPassCommands_;
     bool needToEndRenderPass_ = false;
 
+    /// True while the viewport has zero width or height, which draws nothing.
+    bool isViewportEmpty_ = false;
+
 public:
     CommandListImmediate() noexcept;
     CommandListImmediate(const CommandListImmediate&) = delete;

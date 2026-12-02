@@ -69,6 +69,9 @@ private:
     bool isDiscarded_ = false;
     bool descriptorsDirty_ = false;
     bool usesBackBuffer_ = false;
+
+    /// True while the viewport has zero width or height, which draws nothing.
+    bool isViewportEmpty_ = false;
 #if defined(POMDOG_DEBUG_BUILD)
     RenderPassDescVulkan renderPassDesc_ = {};
     VkExtent2D renderPassExtent_ = {};

@@ -91,13 +91,17 @@ public:
     endRenderPass() = 0;
 
     /// Sets the viewport dynamically to the rasterizer stage.
+    ///
+    /// A viewport with zero width or height draws nothing until a later viewport
+    /// has an area.
     virtual void
     setViewport(const Viewport& viewport) = 0;
 
     /// Sets the scissor rectangle dynamically for a scissor test.
     ///
     /// The rectangle must lie inside the attachments of the current pass, in
-    /// physical pixels. Debug builds assert it on every backend.
+    /// physical pixels. Debug builds assert it on every backend. An empty
+    /// rectangle discards every fragment.
     virtual void
     setScissorRect(const Rect2D& scissorRect) = 0;
 

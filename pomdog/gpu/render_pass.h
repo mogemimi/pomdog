@@ -98,11 +98,12 @@ struct POMDOG_EXPORT RenderPass final {
     /// The depth and stencil attachment, or nullopt for a pass without depth and stencil.
     std::optional<DepthStencilAttachment> depthStencilAttachment = std::nullopt;
 
-    /// The viewport at the start of the pass. Covers the entire attachment when nullopt.
+    /// The viewport at the start of the pass, which draws nothing when it is empty. Covers the
+    /// entire attachment when nullopt.
     std::optional<Viewport> viewport = std::nullopt;
 
-    /// The scissor rectangle at the start of the pass, which must lie inside the attachment.
-    /// Covers the entire attachment when nullopt.
+    /// The scissor rectangle at the start of the pass, which must lie inside the attachment and
+    /// may be empty. Covers the entire attachment when nullopt.
     std::optional<Rect2D> scissorRect = std::nullopt;
 };
 

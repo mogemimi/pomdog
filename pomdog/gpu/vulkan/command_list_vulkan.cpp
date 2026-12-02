@@ -245,6 +245,7 @@ void CommandListVulkan::reset()
     isInRenderPass_ = false;
     isDiscarded_ = false;
     usesBackBuffer_ = false;
+    isViewportEmpty_ = false;
     fatalError_.reset();
 #if defined(POMDOG_DEBUG_BUILD)
     isInRenderPassScope_ = false;
@@ -272,6 +273,9 @@ void CommandListVulkan::draw(
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
+    if (isViewportEmpty_) {
+        return;
+    }
 
     flushDescriptorSets();
 
@@ -297,6 +301,9 @@ void CommandListVulkan::drawIndexed(
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
+    if (isViewportEmpty_) {
+        return;
+    }
 
     flushDescriptorSets();
 
@@ -325,6 +332,9 @@ void CommandListVulkan::drawInstanced(
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
+    if (isViewportEmpty_) {
+        return;
+    }
 
     flushDescriptorSets();
 
@@ -352,6 +362,9 @@ void CommandListVulkan::drawIndexedInstanced(
 #if defined(POMDOG_DEBUG_BUILD)
     checkPipelineAttachmentFormats(pipelineState_.get(), renderPassDesc_);
 #endif
+    if (isViewportEmpty_) {
+        return;
+    }
 
     flushDescriptorSets();
 
@@ -412,7 +425,7 @@ void CommandListVulkan::beginRenderPass(RenderPass renderPass)
     // NOTE: Color attachments after the first null texture are ignored.
     POMDOG_ASSERT(RenderPassHelper::hasContiguousColorAttachments(renderPass));
     POMDOG_ASSERT(RenderPassHelper::hasValidBackBufferAttachments(renderPass));
-    POMDOG_ASSERT(!renderPass.viewport.has_value() || ((renderPass.viewport->width > 0) && (renderPass.viewport->height > 0)));
+    POMDOG_ASSERT(!renderPass.viewport.has_value() || ((renderPass.viewport->width >= 0) && (renderPass.viewport->height >= 0)));
 
     if (isInRenderPass_) {
         endRenderPass();
@@ -592,10 +605,16 @@ void CommandListVulkan::setViewport(const Viewport& viewportIn)
 
     POMDOG_ASSERT(isInRenderPassScope_);
 
-    // NOTE: Vulkan requires a viewport with a positive width and height.
-    POMDOG_ASSERT((viewportIn.width > 0) && (viewportIn.height > 0));
+    POMDOG_ASSERT((viewportIn.width >= 0) && (viewportIn.height >= 0));
 
     if (isDiscarded_) {
+        return;
+    }
+
+    // NOTE: Vulkan rejects a viewport with zero width or height, which draws
+    // nothing, so skip the draws until the next viewport instead.
+    isViewportEmpty_ = (viewportIn.width == 0) || (viewportIn.height == 0);
+    if (isViewportEmpty_) {
         return;
     }
 
