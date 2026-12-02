@@ -498,6 +498,10 @@ void GraphicsContextMetal::setTexture(u32 index, const std::shared_ptr<gpu::Text
 void GraphicsContextMetal::beginRenderPass(const RenderPass& renderPass)
 {
 #if defined(POMDOG_DEBUG_BUILD)
+    // NOTE: A new encoder starts without bound textures, so forget those of the last pass.
+    for (auto& texture : weakTextures_) {
+        texture.reset();
+    }
     weakRenderTargets_.clear();
     for (const auto& attachment : renderPass.colorAttachments) {
         weakRenderTargets_.push_back(attachment.texture);
