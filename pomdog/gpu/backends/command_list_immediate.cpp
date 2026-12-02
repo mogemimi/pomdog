@@ -245,6 +245,7 @@ void CommandListImmediate::draw(
     u32 vertexCount,
     u32 startVertexLocation)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     flushRenderPassCommands();
 
     POMDOG_ASSERT(vertexCount >= 1);
@@ -258,6 +259,7 @@ void CommandListImmediate::drawIndexed(
     u32 indexCount,
     u32 startIndexLocation)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     flushRenderPassCommands();
 
     POMDOG_ASSERT(indexCount >= 1);
@@ -273,6 +275,7 @@ void CommandListImmediate::drawInstanced(
     u32 startVertexLocation,
     u32 startInstanceLocation)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     flushRenderPassCommands();
 
     POMDOG_ASSERT(vertexCountPerInstance >= 1);
@@ -290,6 +293,7 @@ void CommandListImmediate::drawIndexedInstanced(
     u32 startIndexLocation,
     u32 startInstanceLocation)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     flushRenderPassCommands();
 
     POMDOG_ASSERT(indexCountPerInstance >= 1);
@@ -334,6 +338,7 @@ void CommandListImmediate::endRenderPass()
 
 void CommandListImmediate::setViewport(const Viewport& viewport)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     auto command = memory::placementNew<SetViewportCommand>(allocator_);
     command->viewport = viewport;
     renderPassCommands_.push_back(std::move(command));
@@ -341,6 +346,7 @@ void CommandListImmediate::setViewport(const Viewport& viewport)
 
 void CommandListImmediate::setScissorRect(const Rect2D& scissorRect)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     auto command = memory::placementNew<SetScissorRectCommand>(allocator_);
     command->scissorRect = scissorRect;
     renderPassCommands_.push_back(std::move(command));
@@ -348,6 +354,7 @@ void CommandListImmediate::setScissorRect(const Rect2D& scissorRect)
 
 void CommandListImmediate::setBlendFactor(const Vector4& blendFactor)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     auto command = memory::placementNew<SetBlendFactorCommand>(allocator_);
     command->blendFactor = blendFactor;
     renderPassCommands_.push_back(std::move(command));
@@ -365,6 +372,7 @@ void CommandListImmediate::setVertexBuffer(
     const std::shared_ptr<VertexBuffer>& vertexBuffer,
     u32 offset)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     static_assert(std::is_unsigned_v<decltype(index)>, "index >= 0");
     static_assert(std::is_unsigned_v<decltype(offset)>, "offset >= 0");
     POMDOG_ASSERT(vertexBuffer != nullptr);
@@ -377,6 +385,7 @@ void CommandListImmediate::setVertexBuffer(
 
 void CommandListImmediate::setIndexBuffer(const std::shared_ptr<IndexBuffer>& indexBuffer)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     POMDOG_ASSERT(indexBuffer != nullptr);
     auto command = memory::placementNew<SetIndexBufferCommand>(allocator_);
     command->indexBuffer = indexBuffer;
@@ -385,6 +394,7 @@ void CommandListImmediate::setIndexBuffer(const std::shared_ptr<IndexBuffer>& in
 
 void CommandListImmediate::setPipelineState(const std::shared_ptr<PipelineState>& pipelineState)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     POMDOG_ASSERT(pipelineState);
     auto command = memory::placementNew<SetPipelineStateCommand>(allocator_);
     command->pipelineState = pipelineState;
@@ -403,6 +413,7 @@ void CommandListImmediate::setConstantBuffer(
     const std::shared_ptr<ConstantBuffer>& constantBuffer,
     u32 offset)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     static_assert(std::is_unsigned_v<decltype(index)>, "index >= 0");
     static_assert(std::is_unsigned_v<decltype(offset)>, "offset >= 0");
     POMDOG_ASSERT(constantBuffer);
@@ -419,6 +430,7 @@ void CommandListImmediate::setConstantBuffer(
 
 void CommandListImmediate::setSamplerState(u32 index, const std::shared_ptr<SamplerState>& samplerState)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     static_assert(std::is_unsigned_v<decltype(index)>, "index >= 0");
     POMDOG_ASSERT(samplerState != nullptr);
     auto command = memory::placementNew<SetSamplerStateCommand>(allocator_);
@@ -429,6 +441,7 @@ void CommandListImmediate::setSamplerState(u32 index, const std::shared_ptr<Samp
 
 void CommandListImmediate::setTexture(u32 index)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     static_assert(std::is_unsigned_v<decltype(index)>, "index >= 0");
     auto command = memory::placementNew<SetTextureIndexOnlyCommand>(allocator_);
     command->slotIndex = index;
@@ -437,6 +450,7 @@ void CommandListImmediate::setTexture(u32 index)
 
 void CommandListImmediate::setTexture(u32 index, const std::shared_ptr<gpu::Texture>& texture)
 {
+    POMDOG_ASSERT(needToEndRenderPass_);
     static_assert(std::is_unsigned_v<decltype(index)>, "index >= 0");
     POMDOG_ASSERT(texture != nullptr);
     auto command = memory::placementNew<SetTextureCommand>(allocator_);

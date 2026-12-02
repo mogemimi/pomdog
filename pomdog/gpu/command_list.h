@@ -29,6 +29,12 @@ struct RenderPass;
 namespace pomdog::gpu {
 
 /// CommandList records GPU commands for later submission to a CommandQueue.
+///
+/// Draws and the state they use, such as the pipeline, buffers, textures, viewport, and
+/// scissor rectangle, go between beginRenderPass() and endRenderPass(). Debug builds assert
+/// on a draw or state command outside a pass. Set the pipeline and bound resources in every
+/// pass that draws, because some backends do not keep them across passes. Each pass starts
+/// with the viewport and scissor rectangle of its RenderPass.
 class POMDOG_EXPORT CommandList {
 public:
     CommandList() noexcept;
