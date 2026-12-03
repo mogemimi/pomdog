@@ -74,12 +74,6 @@ public:
         gpu::CommandList& commandList,
         const std::shared_ptr<gpu::RenderTarget2D>& source);
 
-    /// Draws the post-processing chain to a destination render target.
-    void draw(
-        gpu::CommandList& commandList,
-        const std::shared_ptr<gpu::RenderTarget2D>& source,
-        const std::shared_ptr<gpu::RenderTarget2D>& destination);
-
     /// Returns true if there are no image effects to apply.
     bool canSkipPostProcess() const noexcept;
 
