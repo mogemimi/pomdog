@@ -1,6 +1,7 @@
 // Copyright mogemimi. Distributed under the MIT license.
 
 #include "pomdog/application/cocoa/game_host_metal.h"
+#include "pomdog/application/backends/frame_rate_limiter.h"
 #include "pomdog/application/backends/system_event_queue.h"
 #include "pomdog/application/backends/system_events.h"
 #include "pomdog/application/cocoa/game_window_cocoa.h"
@@ -11,6 +12,8 @@
 #include "pomdog/audio/openal/audio_engine_al.h"
 #include "pomdog/chrono/apple/time_source_apple.h"
 #include "pomdog/chrono/detail/game_clock_impl.h"
+#include "pomdog/chrono/duration.h"
+#include "pomdog/chrono/time_point.h"
 #include "pomdog/filesystem/file_system.h"
 #include "pomdog/gpu/backends/command_queue_immediate.h"
 #include "pomdog/gpu/command_queue.h"
@@ -39,6 +42,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 #include <crt_externs.h>
+#include <algorithm>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -92,7 +96,21 @@ private:
     std::shared_ptr<GamepadServiceIOKit> gamepad_;
 
     __weak MTKView* metalView_ = nullptr;
+
+    // NOTE: Paces frames in `Immediate` mode, where MTKView is paused. Null
+    // in the other modes, where MTKView's display link paces frames.
+    NSTimer* frameTimer_ = nil;
+
     std::optional<i32> maxFramesPerSecond_;
+    FrameRateLimiter frameRateLimiter_;
+
+    // NOTE: The time at which the next frame is due, or nullopt when the next
+    // frame may run at once.
+    std::optional<TimePoint> nextFrameTime_;
+
+    // NOTE: The maximum refresh rate of the screen that shows the window.
+    i32 displayRefreshRate_ = 60;
+
     std::optional<std::optional<i32>> pendingMaxFPS_;
     std::optional<gpu::PresentMode> pendingPresentMode_;
     bool exitRequest_ = false;
@@ -101,6 +119,7 @@ private:
 public:
     ~GameHostMetalImpl() override
     {
+        stopFrameTimer();
         gamepad_.reset();
         keyboard_.reset();
         keyboardImpl_.reset();
@@ -220,8 +239,11 @@ public:
                 return errors::make("maxFramesPerSecond must be > 0");
             }
             maxFramesPerSecond_ = *options.maxFramesPerSecond;
-            metalView_.preferredFramesPerSecond = static_cast<NSInteger>(*options.maxFramesPerSecond);
+            frameRateLimiter_.setTargetFrameRate(*maxFramesPerSecond_);
         }
+
+        // NOTE: Run the display link at the screen's rate from the first frame.
+        updateDisplayRefreshRate();
 
         return nullptr;
     }
@@ -263,48 +285,18 @@ public:
         // frame boundary so that update/draw within a frame see consistent settings.
         applyPendingDisplaySettings();
 
-        graphicsContext_->dispatchSemaphoreWait();
-        frameCounter_->updateFrame();
-
-        POMDOG_ASSERT(!exitRequest_);
-        POMDOG_ASSERT(!weakGame_.expired());
-
-        auto game = weakGame_.lock();
-        POMDOG_ASSERT(game);
-
-        clock_->tick();
-        if (keyboardImpl_) {
-            keyboardImpl_->clearTextInput();
-        }
-        if (mouseImpl_) {
-            mouseImpl_->clearScrollDelta();
-        }
-        window_->applyPendingWindowRequests();
-        doEvents();
-        if (!metalView_.autoResizeDrawable) {
-            // NOTE: MetalKit doesn't report view resizes when we size the drawable.
-            clientSizeChanged();
-        }
-        if (gamepad_) {
-            gamepad_->pollEvents();
-        }
-        if (audioEngine_) {
-            audioEngine_->makeCurrentContext();
-            audioEngine_->update();
-        }
-
-        // NOTE: Deliver the diagnostics reported since the previous frame.
-        emitDiagnostics();
-
-        if (exitRequest_) {
+        const auto now = timeSource_->now();
+        if (!isFrameDue(now)) {
             return;
         }
+        // NOTE: Advance the grid of the frame-rate cap from the frame's start
+        // time, so that the time the frame takes does not delay the next one.
+        nextFrameTime_ = now + frameRateLimiter_.computeSleepDuration(now);
 
-        game->update();
-
-        if (!viewLiveResizing_.load()) {
-            renderFrame();
-        }
+        graphicsContext_->beginFrame();
+        frameCounter_->updateFrame();
+        runFrame();
+        graphicsContext_->endFrame();
     }
 
     bool isMetalSupported() const noexcept override
@@ -414,6 +406,49 @@ public:
     }
 
 private:
+    void runFrame()
+    {
+        POMDOG_ASSERT(!exitRequest_);
+        POMDOG_ASSERT(!weakGame_.expired());
+
+        auto game = weakGame_.lock();
+        POMDOG_ASSERT(game);
+
+        clock_->tick();
+        if (keyboardImpl_) {
+            keyboardImpl_->clearTextInput();
+        }
+        if (mouseImpl_) {
+            mouseImpl_->clearScrollDelta();
+        }
+        window_->applyPendingWindowRequests();
+        doEvents();
+        if (!metalView_.autoResizeDrawable) {
+            // NOTE: MetalKit doesn't report view resizes when we size the drawable.
+            clientSizeChanged();
+        }
+        if (gamepad_) {
+            gamepad_->pollEvents();
+        }
+        if (audioEngine_) {
+            audioEngine_->makeCurrentContext();
+            audioEngine_->update();
+        }
+
+        // NOTE: Deliver the diagnostics reported since the previous frame.
+        emitDiagnostics();
+
+        if (exitRequest_) {
+            return;
+        }
+
+        game->update();
+
+        if (!viewLiveResizing_.load()) {
+            renderFrame();
+        }
+    }
+
     void emitDiagnostics()
     {
         POMDOG_ASSERT(diagnostics_ != nullptr);
@@ -426,32 +461,132 @@ private:
 
     void applyPendingDisplaySettings() noexcept
     {
+        updateDisplayRefreshRate();
+
         if (pendingPresentMode_.has_value()) {
             // NOTE: Metal has no native adaptive/mailbox present mode; `Adaptive`
             // and `Mailbox` fall back to `VSync`. Only `Immediate` turns
             // `CAMetalLayer.displaySyncEnabled` off.
-            const bool enabled = (*pendingPresentMode_ != gpu::PresentMode::Immediate);
-            if (@available(macOS 10.13, *)) {
-                if (auto* layer = static_cast<CAMetalLayer*>(metalView_.layer)) {
-                    layer.displaySyncEnabled = enabled ? YES : NO;
-                }
-            }
-            presentMode_ = enabled ? gpu::PresentMode::VSync : gpu::PresentMode::Immediate;
+            const bool displaySync = (*pendingPresentMode_ != gpu::PresentMode::Immediate);
             pendingPresentMode_ = std::nullopt;
+
+            if (auto* layer = static_cast<CAMetalLayer*>(metalView_.layer)) {
+                layer.displaySyncEnabled = displaySync ? YES : NO;
+            }
+            presentMode_ = displaySync ? gpu::PresentMode::VSync : gpu::PresentMode::Immediate;
+
+            if (displaySync) {
+                stopFrameTimer();
+                metalView_.paused = NO;
+            }
+            else {
+                // NOTE: The display link never runs faster than the display
+                // refresh, so a timer paces the frames instead.
+                metalView_.paused = YES;
+                startFrameTimer();
+            }
         }
 
         if (pendingMaxFPS_.has_value()) {
             maxFramesPerSecond_ = *pendingMaxFPS_;
+            pendingMaxFPS_ = std::nullopt;
             if (maxFramesPerSecond_.has_value()) {
                 POMDOG_ASSERT(*maxFramesPerSecond_ > 0);
-                metalView_.preferredFramesPerSecond = static_cast<NSInteger>(*maxFramesPerSecond_);
+                frameRateLimiter_.setTargetFrameRate(*maxFramesPerSecond_);
             }
             else {
-                // NOTE: 0 means "let the system decide" (typically matches display refresh rate).
-                metalView_.preferredFramesPerSecond = 0;
+                frameRateLimiter_.disable();
             }
-            pendingMaxFPS_ = std::nullopt;
+
+            // NOTE: Let the next frame run at once; the limiter anchors the
+            // grid of the new cap there.
+            nextFrameTime_ = std::nullopt;
         }
+    }
+
+    /// Updates the display link to the maximum refresh rate of the screen that
+    /// shows the window.
+    void updateDisplayRefreshRate() noexcept
+    {
+        NSScreen* screen = metalView_.window.screen;
+        if (screen == nil) {
+            return;
+        }
+        const NSInteger rate = screen.maximumFramesPerSecond;
+        if (rate <= 0) {
+            return;
+        }
+        displayRefreshRate_ = static_cast<i32>(rate);
+
+        // NOTE: MTKView's display link runs at `preferredFramesPerSecond`,
+        // which defaults to 60, so request the screen's rate to run at 120 Hz
+        // or more where the display supports it. The frame-rate cap skips
+        // display link ticks instead of lowering this rate: MTKView rounds the
+        // rate down to the refresh rate divided by an integer (45 runs at 30
+        // on a 60 Hz display). Never set 0, which stops MTKView from drawing
+        // for good; a positive value set later does not restart it.
+        if (metalView_.preferredFramesPerSecond != rate) {
+            metalView_.preferredFramesPerSecond = rate;
+        }
+    }
+
+    /// Returns true when the next frame may run at `now`.
+    [[nodiscard]] bool
+    isFrameDue(TimePoint now) const noexcept
+    {
+        if (!nextFrameTime_.has_value()) {
+            return true;
+        }
+
+        // NOTE: Display link ticks fall on vertical blanks, which rarely line up
+        // with the grid of the frame-rate cap. Run the frame on the tick nearest
+        // to its due time by accepting a tick up to half a refresh interval
+        // early. A cap that divides the refresh rate then runs at a steady
+        // interval despite tick jitter, and other caps average to the cap.
+        const auto tolerance = Duration{0.5 / static_cast<f64>(displayRefreshRate_)};
+        return (now + tolerance) >= *nextFrameTime_;
+    }
+
+    void startFrameTimer()
+    {
+        if (frameTimer_ != nil) {
+            return;
+        }
+
+        // NOTE: The timer fires at the next frame time, which onFrameTimer()
+        // sets after each frame; the interval only matters if it does not.
+        // The common modes keep frames running while the user resizes the
+        // window or tracks a menu.
+        frameTimer_ = [NSTimer timerWithTimeInterval:1.0
+                                             repeats:YES
+                                               block:^(NSTimer*) {
+                                                   onFrameTimer();
+                                               }];
+        [[NSRunLoop mainRunLoop] addTimer:frameTimer_ forMode:NSRunLoopCommonModes];
+        frameTimer_.fireDate = [NSDate date];
+    }
+
+    void stopFrameTimer() noexcept
+    {
+        [frameTimer_ invalidate];
+        frameTimer_ = nil;
+    }
+
+    void onFrameTimer()
+    {
+        // NOTE: Drawing the paused MTKView runs gameLoop() through the view's
+        // delegate, which may stop the timer.
+        [metalView_ draw];
+
+        if (frameTimer_ == nil) {
+            return;
+        }
+
+        f64 delay = 0.0;
+        if (nextFrameTime_.has_value()) {
+            delay = std::max((*nextFrameTime_ - timeSource_->now()).count(), 0.0);
+        }
+        frameTimer_.fireDate = [NSDate dateWithTimeIntervalSinceNow:delay];
     }
 
     void renderFrame()
@@ -536,6 +671,8 @@ private:
 
     void gameWillExit()
     {
+        stopFrameTimer();
+
         if (window_) {
             window_->setView(nullptr);
         }

@@ -10,6 +10,7 @@
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
+#include <atomic>
 #include <memory>
 #include <vector>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
@@ -38,6 +39,13 @@ private:
     i32 renderPassHeight_ = 0;
 #endif
     dispatch_semaphore_t inflightSemaphore_ = nullptr;
+
+    // NOTE: The work that holds the in-flight slot of the current frame: one
+    // count for the frame itself, released by endFrame(), and one for each
+    // command buffer committed in it, released when the GPU completes it.
+    // Null outside beginFrame() / endFrame().
+    std::shared_ptr<std::atomic<i32>> framePendingWork_;
+
     id<MTLCommandQueue> commandQueue_ = nullptr;
     id<MTLCommandBuffer> commandBuffer_ = nullptr;
     id<MTLRenderCommandEncoder> commandEncoder_ = nullptr;
@@ -45,7 +53,6 @@ private:
     id<MTLBuffer> indexBuffer_ = nullptr;
     MTLIndexType indexType_;
     MTKView* targetView_ = nullptr;
-    bool isDrawing_ = false;
 
 public:
     GraphicsContextMetal() = delete;
@@ -134,8 +141,14 @@ public:
     /// Binds a texture to the given slot.
     void setTexture(u32 index, const std::shared_ptr<gpu::Texture>& texture) override;
 
-    /// Waits on the in-flight semaphore to ensure no more than 3 frames are simultaneously in flight.
-    void dispatchSemaphoreWait();
+    /// Begins a frame. Waits until fewer than three frames are in flight, so
+    /// that the frame can write the per-frame copies of dynamic buffers that
+    /// the GPU read three frames ago.
+    void beginFrame();
+
+    /// Ends the frame begun by beginFrame(). The frame stays in flight until
+    /// the GPU completes every command buffer committed in it.
+    void endFrame();
 
     /// Sets the MTKView that receives the rendered output.
     void setMTKView(MTKView* view);

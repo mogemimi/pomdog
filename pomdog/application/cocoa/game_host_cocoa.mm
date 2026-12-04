@@ -14,6 +14,8 @@
 #include "pomdog/audio/openal/audio_engine_al.h"
 #include "pomdog/chrono/apple/time_source_apple.h"
 #include "pomdog/chrono/detail/game_clock_impl.h"
+#include "pomdog/chrono/duration.h"
+#include "pomdog/chrono/time_point.h"
 #include "pomdog/filesystem/file_system.h"
 #include "pomdog/gpu/backends/command_queue_immediate.h"
 #include "pomdog/gpu/command_queue.h"
@@ -39,7 +41,6 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <crt_externs.h>
 #include <mutex>
 #include <optional>
-#include <thread>
 #include <utility>
 #include <vector>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
@@ -80,10 +81,17 @@ private:
     __weak PomdogOpenGLView* openGLView_ = nullptr;
     std::optional<i32> maxFramesPerSecond_;
     FrameRateLimiter frameRateLimiter_;
+
+    // NOTE: The time at which the next frame is due, or nullopt when the next
+    // frame may run at once.
+    std::optional<TimePoint> nextFrameTime_;
+
+    // NOTE: The maximum refresh rate of the screen that shows the window.
+    i32 displayRefreshRate_ = 60;
+
     std::optional<std::optional<i32>> pendingMaxFPS_;
     std::optional<gpu::PresentMode> pendingPresentMode_;
     bool exitRequest_ = false;
-    bool displayLinkEnabled_ = true;
     gpu::PresentMode presentMode_ = gpu::PresentMode::VSync;
 
 public:
@@ -132,7 +140,6 @@ public:
         window_ = windowIn;
         openGLView_ = openGLViewIn;
         exitRequest_ = false;
-        displayLinkEnabled_ = true;
 
         timeSource_ = std::make_shared<detail::apple::TimeSourceApple>();
         clock_ = std::make_shared<GameClockImpl>();
@@ -284,14 +291,12 @@ public:
     {
         exitRequest_ = true;
 
-        if (displayLinkEnabled_) {
-            if (displayLink_ != nullptr) {
-                dispatch_async(dispatch_get_main_queue(), [this] {
-                    CVDisplayLinkStop(displayLink_);
-                });
-            }
-            gameWillExit();
+        if (displayLink_ != nullptr) {
+            dispatch_async(dispatch_get_main_queue(), [this] {
+                CVDisplayLinkStop(displayLink_);
+            });
         }
+        gameWillExit();
     }
 
     std::shared_ptr<GameWindow>
@@ -395,6 +400,12 @@ private:
 
     void applyPendingDisplaySettings() noexcept
     {
+        if (auto* screen = openGLView_.window.screen; screen != nil) {
+            if (const NSInteger rate = screen.maximumFramesPerSecond; rate > 0) {
+                displayRefreshRate_ = static_cast<i32>(rate);
+            }
+        }
+
         if (pendingPresentMode_.has_value()) {
             POMDOG_ASSERT(openGLContext_ != nullptr);
             // NOTE: The macOS OpenGL swap interval supports only on/off, so
@@ -415,19 +426,52 @@ private:
                 frameRateLimiter_.disable();
             }
             pendingMaxFPS_ = std::nullopt;
+
+            // NOTE: Let the next frame run at once; the limiter anchors the
+            // grid of the new cap there.
+            nextFrameTime_ = std::nullopt;
         }
+    }
+
+    /// Returns true when the next frame may run at `now`.
+    [[nodiscard]] bool
+    isFrameDue(TimePoint now) const noexcept
+    {
+        if (!nextFrameTime_.has_value()) {
+            return true;
+        }
+
+        // NOTE: Display link ticks fall on vertical blanks, which rarely line up
+        // with the grid of the frame-rate cap. Run the frame on the tick nearest
+        // to its due time by accepting a tick up to half a refresh interval
+        // early.
+        const auto tolerance = Duration{0.5 / static_cast<f64>(displayRefreshRate_)};
+        return (now + tolerance) >= *nextFrameTime_;
     }
 
     void gameLoop()
     {
-        POMDOG_ASSERT(!exitRequest_);
         POMDOG_ASSERT(!weakGame_.expired());
+
+        // NOTE: The display link may tick once more before exit() stops it.
+        if (exitRequest_) {
+            return;
+        }
 
         std::unique_lock<std::mutex> lock(renderMutex_);
 
         // NOTE: Apply any pending V-Sync / FPS changes at the start of each
         // frame boundary so that update/draw within a frame see consistent settings.
         applyPendingDisplaySettings();
+
+        // NOTE: The CVDisplayLink ticks on every display refresh, so the
+        // frame-rate cap skips ticks. The display link also paces `Immediate`
+        // mode, which therefore never runs faster than the display refresh.
+        const auto now = timeSource_->now();
+        if (!isFrameDue(now)) {
+            return;
+        }
+        nextFrameTime_ = now + frameRateLimiter_.computeSleepDuration(now);
 
         auto game = weakGame_.lock();
         POMDOG_ASSERT(game);
@@ -464,18 +508,6 @@ private:
 
         if (!viewLiveResizing_.load()) {
             renderFrame();
-        }
-
-        if (!displayLinkEnabled_) {
-            // NOTE: Frame-rate cap, applied only when the CVDisplayLink is not
-            // pacing the loop. Uses a debt-discarding cumulative deadline (see
-            // FrameRateLimiter); the cap and V-Sync are independent settings
-            // (see GameHost::setMaxFramesPerSecond). Returns zero when no cap is set.
-            if (const auto sleepTime = frameRateLimiter_.computeSleepDuration(timeSource_->now());
-                sleepTime > Duration::zero()) {
-                lock.unlock();
-                std::this_thread::sleep_for(sleepTime);
-            }
         }
     }
 

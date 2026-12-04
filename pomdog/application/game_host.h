@@ -176,6 +176,12 @@ public:
     /// On the web (Emscripten) backend the browser always paces rendering via
     /// `requestAnimationFrame`, so the mode is fixed to `VSync` and requests
     /// are ignored.
+    ///
+    /// On macOS, `Adaptive` and `Mailbox` fall back to `VSync`. With the Metal
+    /// backend, `Immediate` runs as fast as the window server returns
+    /// drawables, which may be no faster than the display refresh rate. With
+    /// the OpenGL backend the display link paces every frame, so `Immediate`
+    /// never runs faster than the display refresh rate.
     virtual void
     requestPresentMode(gpu::PresentMode mode) noexcept = 0;
 };

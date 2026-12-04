@@ -185,15 +185,27 @@ GraphicsContextMetal::getCapabilities() const noexcept
     return caps;
 }
 
-void GraphicsContextMetal::dispatchSemaphoreWait()
+void GraphicsContextMetal::beginFrame()
 {
-    if (!isDrawing_) {
-        // NOTE: Skip waiting
-        return;
-    }
+    POMDOG_ASSERT(framePendingWork_ == nullptr);
 
+    // NOTE: The frame takes its in-flight slot before it writes any dynamic
+    // buffer. With three slots, the two frames that may still be in flight use
+    // the other two per-frame buffer copies.
     dispatch_semaphore_wait(inflightSemaphore_, DISPATCH_TIME_FOREVER);
-    isDrawing_ = false;
+    framePendingWork_ = std::make_shared<std::atomic<i32>>(1);
+}
+
+void GraphicsContextMetal::endFrame()
+{
+    POMDOG_ASSERT(framePendingWork_ != nullptr);
+
+    // NOTE: Release the frame's own count. The slot returns here when the frame
+    // committed no command buffer, or the GPU has already completed them all.
+    if (framePendingWork_->fetch_sub(1) == 1) {
+        dispatch_semaphore_signal(inflightSemaphore_);
+    }
+    framePendingWork_ = nullptr;
 }
 
 void GraphicsContextMetal::setMTKView(MTKView* view)
@@ -214,13 +226,22 @@ void GraphicsContextMetal::executeCommandLists(
     commandBuffer_ = [commandQueue_ commandBuffer];
     commandBuffer_.label = @"PomdogCommand";
 
-    // Call the view's completion handler which is required by the view
-    // since it will signal its semaphore and set up the next buffer
-    __block dispatch_semaphore_t blockSema = inflightSemaphore_;
+    // NOTE: A command buffer committed outside beginFrame() / endFrame(), such
+    // as during Game::initialize(), takes an in-flight slot of its own.
+    auto pendingWork = framePendingWork_;
+    if (pendingWork == nullptr) {
+        dispatch_semaphore_wait(inflightSemaphore_, DISPATCH_TIME_FOREVER);
+        pendingWork = std::make_shared<std::atomic<i32>>(0);
+    }
+    pendingWork->fetch_add(1);
+
+    // NOTE: The last of the frame's work to finish returns its in-flight slot.
+    dispatch_semaphore_t semaphore = inflightSemaphore_;
     [commandBuffer_ addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
-        dispatch_semaphore_signal(blockSema);
+        if (pendingWork->fetch_sub(1) == 1) {
+            dispatch_semaphore_signal(semaphore);
+        }
     }];
-    isDrawing_ = true;
 
     POMDOG_ASSERT(commandBuffer_ != nullptr);
 
