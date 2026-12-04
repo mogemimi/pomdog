@@ -233,7 +233,7 @@ void PostProcessCompositor::draw(
     auto writeTarget = renderTargets_.back();
 
     for (auto& effect : preRenderables_) {
-        effect->preRender(commandList, constantBuffer_, [&] {
+        effect->preRender(commandList, source, constantBuffer_, [&] {
             screenQuad_.drawQuad(commandList);
         });
     }

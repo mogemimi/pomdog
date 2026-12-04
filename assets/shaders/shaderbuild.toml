@@ -181,6 +181,54 @@ entrypoint = "sepia_tone_ps"
 vsout = "screen_quad_vs"
 
 [[compile_ps]]
+name = "true_crt_effect_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_effect_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
+name = "true_crt_convergence_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_convergence_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
+name = "true_crt_glow_extract_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_glow_extract_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
+name = "true_crt_glow_blur_x_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_glow_blur_x_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
+name = "true_crt_glow_blur_y_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_glow_blur_y_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
+name = "true_crt_signal_separate_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_signal_separate_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
+name = "true_crt_signal_comb_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_signal_comb_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
+name = "true_crt_signal_decode_ps"
+source = "true_crt_effect.slang"
+entrypoint = "true_crt_signal_decode_ps"
+vsout = "screen_quad_vs"
+
+[[compile_ps]]
 name = "vignette_ps"
 source = "vignette_ps.slang"
 entrypoint = "vignette_ps"
@@ -282,6 +330,46 @@ ps = "retro_crt_effect_ps"
 name = "sepia_tone"
 vs = "screen_quad_vs"
 ps = "sepia_tone_ps"
+
+[[link]]
+name = "true_crt_effect"
+vs = "screen_quad_vs"
+ps = "true_crt_effect_ps"
+
+[[link]]
+name = "true_crt_convergence"
+vs = "screen_quad_vs"
+ps = "true_crt_convergence_ps"
+
+[[link]]
+name = "true_crt_glow_extract"
+vs = "screen_quad_vs"
+ps = "true_crt_glow_extract_ps"
+
+[[link]]
+name = "true_crt_glow_blur_x"
+vs = "screen_quad_vs"
+ps = "true_crt_glow_blur_x_ps"
+
+[[link]]
+name = "true_crt_glow_blur_y"
+vs = "screen_quad_vs"
+ps = "true_crt_glow_blur_y_ps"
+
+[[link]]
+name = "true_crt_signal_separate"
+vs = "screen_quad_vs"
+ps = "true_crt_signal_separate_ps"
+
+[[link]]
+name = "true_crt_signal_comb"
+vs = "screen_quad_vs"
+ps = "true_crt_signal_comb_ps"
+
+[[link]]
+name = "true_crt_signal_decode"
+vs = "screen_quad_vs"
+ps = "true_crt_signal_decode_ps"
 
 [[link]]
 name = "vignette"

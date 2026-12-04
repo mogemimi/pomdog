@@ -33,6 +33,7 @@
 #include "texture_atlas_dynamic_test/texture_atlas_dynamic_test.h"
 #include "texture_atlas_static_test/texture_atlas_static_test.h"
 #include "triangle_test/triangle_test.h"
+#include "true_crt_test/true_crt_test.h"
 #include "voxel_model_test/voxel_model_test.h"
 #include "pomdog/console/console.h"
 #include "pomdog/utility/string_format.h"
@@ -203,6 +204,10 @@ GameMain::initialize(const std::shared_ptr<GameHost>& gameHostIn)
     buttons_.emplace_back("ImageEffects Test", [this] {
         window_->requestTitle("Feature Showcase > ImageEffects Test");
         subGame_ = std::make_shared<feature_showcase::ImageEffectsTest>(gameHost_, fs_);
+    });
+    buttons_.emplace_back("TrueCRT Test", [this] {
+        window_->requestTitle("Feature Showcase > TrueCRT Test");
+        subGame_ = std::make_shared<feature_showcase::TrueCrtTest>(gameHost_, fs_);
     });
     buttons_.emplace_back("ParticleClipLoader Test", [this] {
         window_->requestTitle("Feature Showcase > ParticleClipLoader Test");

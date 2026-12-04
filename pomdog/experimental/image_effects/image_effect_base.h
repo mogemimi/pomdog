@@ -27,8 +27,10 @@ public:
     ///
     /// The compositor calls it outside a render pass. Begin a render pass, set the state
     /// that `draw` needs, call `draw` to draw a full-screen quad, and end the pass.
+    /// source is the image that the chain starts from, which the pass may read.
     virtual void preRender(
         gpu::CommandList& commandList,
+        const std::shared_ptr<gpu::RenderTarget2D>& source,
         const std::shared_ptr<gpu::ConstantBuffer>& constantBuffer,
         const std::function<void()>& draw) = 0;
 };

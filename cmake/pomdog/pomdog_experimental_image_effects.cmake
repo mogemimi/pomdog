@@ -31,6 +31,8 @@ target_sources(pomdog_experimental_image_effects PRIVATE
     ${POMDOG_SRC_DIR}/experimental/image_effects/screen_quad.cpp
     ${POMDOG_SRC_DIR}/experimental/image_effects/sepia_tone_effect.h
     ${POMDOG_SRC_DIR}/experimental/image_effects/sepia_tone_effect.cpp
+    ${POMDOG_SRC_DIR}/experimental/image_effects/true_crt_effect.h
+    ${POMDOG_SRC_DIR}/experimental/image_effects/true_crt_effect.cpp
     ${POMDOG_SRC_DIR}/experimental/image_effects/vignette_effect.h
     ${POMDOG_SRC_DIR}/experimental/image_effects/vignette_effect.cpp
 )
