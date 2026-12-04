@@ -100,3 +100,15 @@ jobs:
           cd build/temp_quickstart_dev/test_app
           cmake -S . -B build/macos -G Xcode
           xcodebuild -project build/macos/test_app.xcodeproj -configuration Release
+      - name: Package (macOS)
+        run: |
+          cd build/temp_quickstart_dev/test_app
+          bash tools/script/package_macos.sh
+      - name: Verify shipping package
+        run: |
+          APP_BUNDLE=build/temp_quickstart_dev/test_app/build/test_app/shipping/macos/test_app.app
+          test -f $APP_BUNDLE/Contents/MacOS/test_app
+          test -f $APP_BUNDLE/Contents/Resources/content.idx
+          test -f $APP_BUNDLE/Contents/Resources/content.pak
+          test -f $APP_BUNDLE/Contents/Resources/AppIcon.icns
+          codesign --verify --deep --strict $APP_BUNDLE
