@@ -209,7 +209,13 @@ GameMain::initialize(const std::shared_ptr<GameHost>& gameHostIn)
             chromaticAberration,
         });
 
+        // NOTE: Keep the scanlines and color fringes the same logical size on
+        // high-DPI displays.
+        postProcessCompositor_->setPixelRatio(window_->getPixelRatio());
+
         connect_(window_->displayMetricsChanged, [this](const DisplayMetrics& m) {
+            postProcessCompositor_->setPixelRatio(m.pixelRatio);
+
             auto presentationParameters = graphicsDevice_->getPresentationParameters();
 
             // NOTE: Render targets that back the swap chain use physical

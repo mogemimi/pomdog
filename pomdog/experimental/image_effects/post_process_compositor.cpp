@@ -31,6 +31,12 @@ struct PostProcessInfo {
 
     // {xy} = {rcpFrame.x, rcpFrame.y}
     Vector2 rcpFrame;
+
+    // Output pixels per pattern pixel, at least 1.
+    f32 pixelRatio;
+    f32 padding0;
+    f32 padding1;
+    f32 padding2;
 };
 
 } // namespace
@@ -148,6 +154,12 @@ PostProcessCompositor::buildRenderTargets(
     return nullptr;
 }
 
+void PostProcessCompositor::setPixelRatio(f32 pixelRatio) noexcept
+{
+    POMDOG_ASSERT(pixelRatio > 0.0f);
+    pixelRatio_ = std::max(pixelRatio, 1.0f);
+}
+
 void PostProcessCompositor::updateConstantBuffer()
 {
     POMDOG_ASSERT(viewport_.width > 0);
@@ -157,6 +169,10 @@ void PostProcessCompositor::updateConstantBuffer()
     info.renderTargetSize.x = static_cast<float>(viewport_.width);
     info.renderTargetSize.y = static_cast<float>(viewport_.height);
     info.rcpFrame = Vector2{1.0f / viewport_.width, 1.0f / viewport_.height};
+    info.pixelRatio = pixelRatio_;
+    info.padding0 = 0.0f;
+    info.padding1 = 0.0f;
+    info.padding2 = 0.0f;
 
     POMDOG_ASSERT(constantBuffer_);
     constantBuffer_->setData(0, gpu::makeByteSpan(info));

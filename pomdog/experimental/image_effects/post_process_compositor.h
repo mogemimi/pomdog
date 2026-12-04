@@ -41,6 +41,7 @@ private:
     std::shared_ptr<gpu::ConstantBuffer> constantBuffer_;
     ScreenQuad screenQuad_;
     Rect2D viewport_;
+    f32 pixelRatio_ = 1.0f;
 
 public:
     /// Initializes the compositor by creating GPU resources.
@@ -67,6 +68,15 @@ public:
         int width,
         int height,
         gpu::PixelFormat depthFormat);
+
+    /// Sets how many output pixels make up one pixel of the patterns that
+    /// effects size in pixels, such as the RetroCrtEffect lines, the
+    /// TrueCrtEffect mask stripes, and the ChromaticAberration fringes. The
+    /// default of 1 sizes them in physical pixels, so they shrink on high-DPI
+    /// displays. Pass GameWindow::getPixelRatio() to keep them the same size in
+    /// logical pixels. Ratios below 1 count as 1, as a pattern cannot get
+    /// thinner than a pixel.
+    void setPixelRatio(f32 pixelRatio) noexcept;
 
     /// Draws the post-processing chain to the back buffer. Does nothing when
     /// canSkipPostProcess() returns true.

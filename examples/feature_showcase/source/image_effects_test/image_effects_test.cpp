@@ -132,7 +132,13 @@ ImageEffectsTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
 
     auto window = gameHost_->getWindow();
 
+    // NOTE: Keep pixel-sized patterns, such as the RetroCrtEffect lines, the
+    // same logical size on high-DPI displays.
+    postProcessCompositor_.setPixelRatio(window->getPixelRatio());
+
     connect_(window->displayMetricsChanged, [this](const DisplayMetrics& m) {
+        postProcessCompositor_.setPixelRatio(m.pixelRatio);
+
         auto presentationParameters = graphicsDevice_->getPresentationParameters();
         renderTarget_ = std::get<0>(graphicsDevice_->createRenderTarget2D(
             m.backBufferWidth,

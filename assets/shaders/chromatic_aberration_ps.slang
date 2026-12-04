@@ -3,6 +3,9 @@
 struct ImageEffectConstants {
     float2 RenderTargetPixelSize;
     float2 RcpFrame;
+
+    // Output pixels per pattern pixel, at least 1.
+    float PixelRatio;
 };
 
 [[vk::binding(0, 0)]]
@@ -37,7 +40,7 @@ float4 chromatic_aberration_ps(
     [[vk::location(0)]] float2 TextureCoord : TEXCOORD0
 ) : SV_Target0
 {
-    float2 inverseScreenSize = cb.RcpFrame;
+    float2 inverseScreenSize = cb.RcpFrame * cb.PixelRatio;
     float2 red = float2(-3.0, -3.0) * inverseScreenSize;
     float2 green = float2(0.0, 0.0) * inverseScreenSize;
     float2 blue = float2(3.0, 3.0) * inverseScreenSize;
