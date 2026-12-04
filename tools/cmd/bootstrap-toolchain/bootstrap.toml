@@ -56,6 +56,7 @@ tools = [
     "glsl-rename-combined-samplers",
     "gltf-to-mesh3d-source",
     "libgdx-atlas-to-tileset",
+    "macos-appicon-gen",
     "mesh3d-source-to-mesh3d",
     "network-test-runner",
     "particle-clip-json-to-particles",
