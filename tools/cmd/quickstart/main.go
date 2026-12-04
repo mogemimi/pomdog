@@ -269,11 +269,13 @@ func renameProjectFiles(rootDir, name, url string) error {
 		return err
 	}
 
-	// Fix relative paths in README.md (template uses ../../docs/ which is relative
-	// to examples/quickstart inside pomdog; the generated project has pomdog as a submodule)
+	// Fix relative paths in README.md. The template refers to the pomdog
+	// repository root as ../../ from examples/quickstart. In the generated
+	// project, pomdog is a submodule, and the build directory is in the project.
 	if err := replaceInFile(filepath.Join(rootDir, "README.md"), func(s string) string {
 		s = strings.ReplaceAll(s, "../../docs/", "pomdog/docs/")
 		s = strings.ReplaceAll(s, "../../tools/", "pomdog/tools/")
+		s = strings.ReplaceAll(s, "../../build/", "build/")
 		return s
 	}); err != nil {
 		return err

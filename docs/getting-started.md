@@ -104,6 +104,11 @@ This compiles shaders, copies textures and fonts, and packs everything into arch
 
 ## Build your project
 
+A development build does not contain the asset archive. The commands below pass
+the archive that the asset build created with `--archive-file`. Without it, the
+game looks for `content.idx` next to the executable, or in the app bundle on
+macOS, and fails to start.
+
 ### Windows
 
 ```sh
@@ -115,11 +120,13 @@ cmake -S . -B build/windows -G "Visual Studio 17 2022"
 
 cmake --build build/windows --config Debug
 
-./build/windows/Debug/hello_world.exe
+./build/windows/Debug/hello_world.exe \
+    --archive-file build/hello_world/shipping/windows/content.idx
 ```
 
 To edit, build, and debug in Visual Studio, open the generated `.sln` file under
-`build/windows/`. The commands above build and run the game without opening the IDE.
+`build/windows/`. The debugger passes `--archive-file` to the game. The commands
+above build and run the game without opening the IDE.
 
 ### Linux
 
@@ -133,21 +140,28 @@ cmake -S . -B build/linux -G "Ninja Multi-Config" \
 
 cmake --build build/linux --config Debug
 
-./build/linux/Debug/hello_world
+./build/linux/Debug/hello_world \
+    --archive-file build/hello_world/shipping/linux/content.idx
 ```
 
 ### macOS
 
 ```sh
-cmake -S . -B build/macos -G Xcode
+cmake -S . -B build/macos -G Xcode -DCMAKE_XCODE_GENERATE_SCHEME=ON
 
 xcodebuild -project build/macos/hello_world.xcodeproj -configuration Debug
 
-open build/macos/Debug/hello_world.app
+./build/macos/Debug/hello_world.app/Contents/MacOS/hello_world \
+    --archive-file build/hello_world/shipping/macos/content.idx
 ```
 
+Run the executable inside the app bundle instead of using `open`, so that
+startup errors appear in the terminal.
+
 To edit, build, and debug in Xcode, open `build/macos/hello_world.xcodeproj`.
-The commands above build and run the game without opening the IDE.
+`CMAKE_XCODE_GENERATE_SCHEME` generates the Xcode scheme that passes
+`--archive-file` to the game. The commands above build and run the game without
+opening the IDE.
 
 ### Emscripten
 

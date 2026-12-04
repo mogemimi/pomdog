@@ -128,6 +128,16 @@ my_game/
         └── package_windows.sh
 ```
 
+## Editing the Template
+
+The tool copies files from `examples/quickstart` and replaces `quickstart` with the project name in the source, platform, CMake, and README files. In `README.md`, it also rewrites `../../docs/` and `../../tools/` to `pomdog/docs/` and `pomdog/tools/`, and `../../build/` to `build/`.
+
+Write `examples/quickstart/README.md` so that it is correct both in the Pomdog repository and in a generated project:
+
+- Say where each command runs: in "this project directory" or at "the root of the repository that contains this project". Both exist in either place.
+- Write paths to the documentation, tools, and build output with the `../../` prefixes above.
+- Use `quickstart` only as the project name; for example, do not mention the quickstart tool.
+
 ## Project Name Rules
 
 Project names must follow these rules:
