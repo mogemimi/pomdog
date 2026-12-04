@@ -96,7 +96,84 @@ For more details on static linking and shared library options, see [Building for
 
 ## macOS
 
-A macOS packaging script is planned but has not been implemented yet.
+```sh
+# 1. Bootstrap the pipeline tools
+./tools/script/bootstrap.sh
+
+# 2. Build assets
+./tools/script/assetbuild.sh
+
+# 3. Build the runtime (Release, universal binary)
+cmake -S . -B build/macos -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+cmake --build build/macos --config Release
+
+# 4. Create the shipping package
+./tools/script/package_macos.sh
+```
+
+The packaging script copies the Release `.app` into `build/<app>/shipping/macos/`, puts the archive files into its `Contents/Resources/`, and signs the bundle again:
+
+```
+build/<app>/shipping/macos/
+├── <app>.app/
+│   └── Contents/
+│       ├── Info.plist
+│       ├── MacOS/
+│       │   └── <app>
+│       └── Resources/
+│           ├── AppIcon.icns
+│           ├── Assets.car
+│           ├── content.idx
+│           └── content.pak
+├── content.idx
+└── content.pak
+```
+
+Distribute `<app>.app`. The archive files beside it are the asset build output. Without `--archive-file`, the runtime opens `content.idx` in `Contents/Resources/`.
+
+### Universal Binary
+
+`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` builds one executable for both Apple silicon and Intel Macs. Without it, CMake builds only for the host architecture. Debug builds still build only the active architecture, so the option slows down only Release builds. The x86_64 part of a universal build does not use AVX.
+
+The packaging script prints the architectures of each executable and warns if arm64 or x86_64 is missing, but still creates the package.
+
+### Code Signing and Notarization
+
+Adding the archive files breaks the signature that Xcode made, so the packaging script signs the bundle again with an ad-hoc signature (`codesign --sign -`). An ad-hoc signature is enough to run the app on your own Mac. Once the app is downloaded from the internet, Gatekeeper blocks it unless it has a Developer ID signature and has been notarized by Apple.
+
+To distribute the app outside the Mac App Store, sign it with your Developer ID Application certificate and the hardened runtime, then notarize it:
+
+```sh
+APP_BUNDLE=build/<app>/shipping/macos/<app>.app
+
+codesign --force --options runtime --timestamp \
+    --sign "Developer ID Application: Your Name (TEAMID)" "$APP_BUNDLE"
+
+# Save the notary credentials in the keychain once:
+#   xcrun notarytool store-credentials <profile>
+ditto -c -k --keepParent "$APP_BUNDLE" build/<app>/<app>.zip
+xcrun notarytool submit build/<app>/<app>.zip --keychain-profile <profile> --wait
+xcrun stapler staple "$APP_BUNDLE"
+
+# Check that Gatekeeper accepts the app as "Notarized Developer ID"
+spctl --assess --type execute --verbose "$APP_BUNDLE"
+```
+
+After stapling, compress the app again for distribution. To keep entitlements that the app needs, pass `--entitlements <file>` to `codesign`.
+
+The Mac App Store needs a different certificate and the App Sandbox. A sandboxed app cannot read the `--archive-file` and `--assets-dir` paths used during development, so the examples do not enable it.
+
+### App Icon and Info.plist
+
+The examples compile `platform/cocoa/Assets.xcassets/AppIcon.appiconset` into the app icon. `tools/script/generate_app_icons.sh` generates the icon set with [macos-appicon-gen](../tools/cmd/macos-appicon-gen/README.md).
+
+`Info.plist` reads `CFBundleShortVersionString` and `CFBundleVersion` from the `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` build settings in `CMakeLists.txt`. You can also set them when building:
+
+```sh
+cmake --build build/macos --config Release -- MARKETING_VERSION=1.2.0 CURRENT_PROJECT_VERSION=42
+```
+
+`LSApplicationCategoryType` is `public.app-category.games`, which lets macOS apply Game Mode when the game runs in full screen. The Mac App Store also requires a category.
 
 ## Emscripten / WebAssembly
 
@@ -217,12 +294,12 @@ Then open `index.html` in a browser to play the game. The web server must serve 
 ## Writing a Packaging Script for Your Own Application
 
 When developing your own application, prepare a packaging script for each target
-platform. Use the built-in `package_windows.sh`, `package_linux.sh`, and
-`package_emscripten.sh` scripts as starting points; they use the example
-applications' paths and filenames.
+platform. Use the built-in `package_windows.sh`, `package_linux.sh`,
+`package_macos.sh`, and `package_emscripten.sh` scripts as starting points; they
+use the example applications' paths and filenames.
 
 These scripts do a small amount of work: copy the executable and asset archives
-into a shipping directory, include the web launch files for Emscripten, and run
-`bundle-deps` on Linux. You can follow that structure and adapt the paths and
-filenames to your application. Keeping those steps in a script makes the package
-repeatable when you rebuild the game.
+into a shipping directory, include the web launch files for Emscripten, run
+`bundle-deps` on Linux, and sign the app bundle on macOS. You can follow that
+structure and adapt the paths and filenames to your application. Keeping those
+steps in a script makes the package repeatable when you rebuild the game.

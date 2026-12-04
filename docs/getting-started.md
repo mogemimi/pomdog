@@ -186,4 +186,4 @@ cmake --build build/windows --config Release
 ./tools/script/package_windows.sh
 ```
 
-The packaging scripts are available for Windows, Linux, and Emscripten. For the full shipping workflow on each platform, see [Shipping](shipping.md).
+The packaging scripts are available for Windows, Linux, macOS, and Emscripten. For the full shipping workflow on each platform, see [Shipping](shipping.md).
