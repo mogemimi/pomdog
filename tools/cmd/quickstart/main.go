@@ -229,6 +229,7 @@ func createToolsDir(rootDir, name string) error {
 		{"tools/script/assetbuild.sh", generateAssetBuildScript(name)},
 		{"tools/script/package_windows.sh", generatePackageWindowsScript(name)},
 		{"tools/script/package_linux.sh", generatePackageLinuxScript(name)},
+		{"tools/script/package_macos.sh", generatePackageMacOSScript(name)},
 		{"tools/script/package_emscripten.sh", generatePackageEmscriptenScript(name)},
 		{"tools/script/clang_format.sh", generateClangFormatScript()},
 		{"tools/script/docs_format.sh", generateDocsFormatScript()},
@@ -249,13 +250,6 @@ func createToolsDir(rootDir, name string) error {
 }
 
 func renameProjectFiles(rootDir, name, url string) error {
-	// Replace bundle identifier in info.plist
-	if err := replaceInFile(filepath.Join(rootDir, "platform/cocoa/info.plist"), func(s string) string {
-		return strings.ReplaceAll(s, "com.example.quickstart", url)
-	}); err != nil {
-		return err
-	}
-
 	// Replace POMDOG_DIR and build paths in CMakeLists.txt
 	if err := replaceInFile(filepath.Join(rootDir, "CMakeLists.txt"), func(s string) string {
 		s = strings.Replace(s,
@@ -316,6 +310,17 @@ func renameProjectFiles(rootDir, name, url string) error {
 		}); err != nil {
 			return fmt.Errorf("failed to replace identifiers in %s: %w", file, err)
 		}
+	}
+
+	// Replace the bundle identifier in CMakeLists.txt, where the renaming above
+	// has turned it into com.example.<name>. Info.plist reads it from the Xcode
+	// build settings.
+	if err := replaceInFile(filepath.Join(rootDir, "CMakeLists.txt"), func(s string) string {
+		return strings.ReplaceAll(s,
+			`XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.example.`+name+`"`,
+			`XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "`+url+`"`)
+	}); err != nil {
+		return err
 	}
 
 	return nil

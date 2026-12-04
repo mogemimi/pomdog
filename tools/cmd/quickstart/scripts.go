@@ -210,6 +210,43 @@ find $BUILD_DIR/$APP_NAME/shipping -name ".DS_Store" -type f -delete
 `, name)
 }
 
+func generatePackageMacOSScript(name string) string {
+	return fmt.Sprintf(`#!/usr/bin/env bash
+set -euo pipefail
+
+BUILD_DIR="$PWD/build"
+APP_NAME="%s"
+APP_BUNDLE="$BUILD_DIR/$APP_NAME/shipping/macos/$APP_NAME.app"
+
+mkdir -p $BUILD_DIR/$APP_NAME/shipping/macos
+
+# NOTE: Replace the whole bundle so that files removed from the build do not remain.
+rm -rf "$APP_BUNDLE"
+ditto $BUILD_DIR/macos/Release/$APP_NAME.app "$APP_BUNDLE"
+
+# NOTE: Without --archive-file, the runtime opens content.idx in Contents/Resources.
+cp $BUILD_DIR/$APP_NAME/shipping/macos/content.idx "$APP_BUNDLE/Contents/Resources/content.idx"
+cp $BUILD_DIR/$APP_NAME/shipping/macos/content.pak "$APP_BUNDLE/Contents/Resources/content.pak"
+
+find $BUILD_DIR/$APP_NAME/shipping -name ".DS_Store" -type f -delete
+
+# NOTE: Adding files breaks the signature made by Xcode, so sign the bundle again.
+# Signing without entitlements drops get-task-allow, which Xcode adds to
+# Release builds too. The ad-hoc signature lets the app run on Apple silicon,
+# but Gatekeeper blocks it after a download. Distribution needs a Developer ID
+# signature and notarization.
+codesign --force --sign - "$APP_BUNDLE"
+codesign --verify --deep --strict "$APP_BUNDLE"
+
+ARCHS="$(lipo -archs "$APP_BUNDLE/Contents/MacOS/$APP_NAME")"
+echo "$APP_NAME.app: $ARCHS"
+if [[ " $ARCHS " != *" arm64 "* || " $ARCHS " != *" x86_64 "* ]]; then
+    echo "warning: $APP_NAME.app does not run natively on both Apple silicon and Intel Macs." \
+        "Configure build/macos with -DCMAKE_OSX_ARCHITECTURES=\"arm64;x86_64\" to build a universal binary." >&2
+fi
+`, name)
+}
+
 func generatePackageEmscriptenScript(name string) string {
 	return fmt.Sprintf(`#!/usr/bin/env bash
 set -euo pipefail

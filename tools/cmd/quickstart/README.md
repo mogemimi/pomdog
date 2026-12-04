@@ -124,6 +124,7 @@ my_game/
         ├── docs_format.sh
         ├── package_emscripten.sh
         ├── package_linux.sh
+        ├── package_macos.sh
         └── package_windows.sh
 ```
 
