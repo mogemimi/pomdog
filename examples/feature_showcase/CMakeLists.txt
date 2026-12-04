@@ -260,6 +260,14 @@ set_target_properties(${PRODUCT_NAME} PROPERTIES
     XCODE_ATTRIBUTE_MACOSX_DEPLOYMENT_TARGET "13.0"
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "net.enginetrouble.pomdog.examples.featureshowcase"
 
+    # NOTE: Info.plist reads the version from these settings. CFBundleVersion must
+    # increase with each build uploaded to the App Store.
+    XCODE_ATTRIBUTE_MARKETING_VERSION "1.0"
+    XCODE_ATTRIBUTE_CURRENT_PROJECT_VERSION "1"
+
+    # NOTE: Compile Assets.xcassets/AppIcon.appiconset into the app icon.
+    XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
+
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_LIST_DIR}/platform/cocoa/info.plist
     XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS "$(inherited) @loader_path @executable_path/../Frameworks"
 
