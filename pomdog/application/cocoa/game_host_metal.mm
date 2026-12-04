@@ -678,9 +678,14 @@ private:
         }
 
         if (onCompleted_) {
-            dispatch_async(dispatch_get_main_queue(), [this] {
-                onCompleted_();
+            // NOTE: Move the callback into the block, because the callback may
+            // destroy this host, and a host that owned the running callback
+            // would destroy it mid-call. A second exit() then finds no callback
+            // and does not run it again.
+            dispatch_async(dispatch_get_main_queue(), [onCompleted = std::move(onCompleted_)] {
+                onCompleted();
             });
+            onCompleted_ = nullptr;
         }
     }
 };
