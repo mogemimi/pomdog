@@ -93,6 +93,14 @@ using pomdog::detail::SystemEventQueue;
     }
 }
 
+- (void)windowDidFailToExitFullScreen:(NSWindow*)window
+{
+    // NOTE: The window stays in macOS native fullscreen.
+    if (windowModeChangedCallback_) {
+        windowModeChangedCallback_(pomdog::WindowMode::Fullscreen);
+    }
+}
+
 @end
 
 namespace pomdog::detail::cocoa {
@@ -138,6 +146,10 @@ private:
     // Committed window state.
     WindowMode windowMode_ = WindowMode::Windowed;
     NSRect savedWindowedFrame_ = NSZeroRect;
+
+    // NOTE: The mode to enter when the native fullscreen exit in progress
+    // completes, or nullopt when no exit is in progress.
+    std::optional<WindowMode> modeAfterFullscreenExit_;
 
     // NOTE: `committedMetrics_` is the snapshot exposed via getClientBounds(),
     // getPixelRatio() and getDisplayMetrics(). It is updated only at frame
@@ -187,19 +199,11 @@ public:
         committedMetrics_ = computePlatformLiveMetrics();
 
         // NOTE: Create a window delegate for handling window events.
-        // The callback updates windowMode_ and enqueues WindowModeChangedEvent
-        // when macOS native fullscreen transitions complete (async).
+        // The callback runs when macOS native fullscreen transitions complete (async).
         windowDelegate_ = [[PomdogNSWindowDelegate alloc]
             initWithEventQueue:eventQueue_
              windowModeChanged:[this](pomdog::WindowMode newMode) {
-                 windowMode_ = newMode;
-                 if (eventQueue_) {
-                     using pomdog::detail::SystemEventKind;
-                     eventQueue_->enqueue(SystemEvent{
-                         .kind = SystemEventKind::WindowModeChangedEvent,
-                         .data = WindowModeChangedEvent{.windowMode = newMode},
-                     });
-                 }
+                 fullscreenTransitionEnded(newMode);
              }];
         [nativeWindow_ setDelegate:windowDelegate_];
 
@@ -464,19 +468,48 @@ public:
     }
 
 private:
+    /// Commits the mode that a macOS native fullscreen transition ended in.
+    void fullscreenTransitionEnded(WindowMode newMode) noexcept
+    {
+        windowMode_ = newMode;
+        if (eventQueue_) {
+            eventQueue_->enqueue(SystemEvent{
+                .kind = SystemEventKind::WindowModeChangedEvent,
+                .data = WindowModeChangedEvent{.windowMode = newMode},
+            });
+        }
+
+        // NOTE: Enter the mode requested while the window left fullscreen at
+        // the next frame boundary, unless a newer request is pending.
+        const auto target = modeAfterFullscreenExit_;
+        modeAfterFullscreenExit_ = std::nullopt;
+        if ((newMode == WindowMode::Windowed) &&
+            target.has_value() &&
+            (*target != WindowMode::Windowed) &&
+            !pendingWindowMode_.has_value()) {
+            pendingWindowMode_ = target;
+        }
+    }
+
     void applyWindowMode(WindowMode windowMode) noexcept
     {
+        if (modeAfterFullscreenExit_.has_value()) {
+            // NOTE: The window is still leaving fullscreen. Enter the latest
+            // requested mode when the exit completes.
+            modeAfterFullscreenExit_ = windowMode;
+            return;
+        }
+
         if (windowMode_ == windowMode) {
             return;
         }
 
         // NOTE: Exit current mode first.
         if (windowMode_ == WindowMode::Fullscreen) {
-            // NOTE: macOS native fullscreen exit is asynchronous.
-            // windowDidExitFullScreen delegate will update windowMode_ and enqueue
-            // WindowModeChangedEvent when the transition completes.
-            // We cannot chain into the target mode here; caller must re-request
-            // after the fullscreen exit completes.
+            // NOTE: macOS native fullscreen exit is asynchronous. The window
+            // delegate commits `Windowed` when the transition completes, and
+            // fullscreenTransitionEnded() then requests the target mode.
+            modeAfterFullscreenExit_ = windowMode;
             dispatch_async(dispatch_get_main_queue(), [this] {
                 [nativeWindow_ toggleFullScreen:nil];
             });
