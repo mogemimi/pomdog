@@ -57,6 +57,11 @@ class GameHostCocoaImpl final : public GameHostCocoa {
 private:
     std::mutex renderMutex_;
     std::atomic_bool viewLiveResizing_ = false;
+
+    // NOTE: Set when the view redraws itself, as it does when its size
+    // changes, so that the next frame commits the size of the view.
+    bool viewNeedsSurfaceUpdate_ = false;
+
     CVDisplayLinkRef displayLink_ = nullptr;
     std::function<void()> onCompleted_;
 
@@ -270,7 +275,12 @@ public:
 
         [openGLView_ setRenderCallback:[this] {
             std::lock_guard<std::mutex> lock(renderMutex_);
-            clientSizeChanged();
+
+            // NOTE: The view redraws between frames. Draw the last updated
+            // frame at the committed size, and commit the size of the view at
+            // the start of the next frame, so that Game::update() lays out the
+            // frame for the size that Game::draw() renders to.
+            viewNeedsSurfaceUpdate_ = true;
 
             // NOTE: In order to prevent the RenderFrame() function from being
             // executed before the Game::Update() function is called, if the frame
@@ -485,6 +495,10 @@ private:
         }
         window_->applyPendingWindowRequests();
         doEvents();
+        if (viewNeedsSurfaceUpdate_) {
+            viewNeedsSurfaceUpdate_ = false;
+            clientSizeChanged();
+        }
         if (gamepad_) {
             gamepad_->pollEvents();
         }
@@ -506,7 +520,12 @@ private:
         game->update();
         openGLContext_->unlock();
 
-        if (!viewLiveResizing_.load()) {
+        if (viewLiveResizing_.load()) {
+            // NOTE: The view draws in its own display cycle while the user
+            // resizes it; ask it to draw the frame laid out for the new size.
+            [openGLView_ setNeedsDisplay:YES];
+        }
+        else {
             renderFrame();
         }
     }
@@ -590,9 +609,9 @@ private:
         POMDOG_ASSERT(graphicsDevice_ != nullptr);
         POMDOG_ASSERT(window_ != nullptr);
 
-        // NOTE: Reuse the unified display-metrics commit path. The render
-        // callback fires every frame; commitDisplayMetricsIfChanged() returns
-        // nullopt unless the snapshot actually changed.
+        // NOTE: Reuse the unified display-metrics commit path.
+        // commitDisplayMetricsIfChanged() returns nullopt unless the snapshot
+        // actually changed.
         if (auto next = window_->commitDisplayMetricsIfChanged(); next.has_value()) {
             graphicsDevice_->clientSizeChanged(next->backBufferWidth, next->backBufferHeight);
             window_->displayMetricsChanged(*next);
