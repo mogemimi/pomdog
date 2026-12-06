@@ -34,9 +34,6 @@ target_compile_definitions(fmt_static PRIVATE
         _CRT_NONSTDC_NO_DEPRECATE
         _CRT_SECURE_NO_DEPRECATE
         _CRT_NONSTDC_NO_WARNINGS
-
-        # FIXME: Avoid compile errors on Visual Studio 2019
-        FMT_USE_NONTYPE_TEMPLATE_ARGS=0
     >
 )
 
