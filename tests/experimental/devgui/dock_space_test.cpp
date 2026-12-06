@@ -112,26 +112,11 @@ private:
         if (closable && !shown) {
             return false;
         }
-#if defined(_MSC_VER) && _MSC_VER >= 1930 && _MSC_VER < 1950
-        // NOTE: Visual Studio 2022 rejects a conditional operator whose operands
-        // are a scope that cannot move, so each branch passes its own scope.
-        const auto fill = [&](const devgui::WindowScope& window) {
-            if (window.isOpen()) {
-                response = devgui::button(ui, "button"_key, "Button");
-            }
-            return window.isOpen();
-        };
-        if (closable) {
-            return fill(devgui::window(ui, key, title, shown, options));
-        }
-        return fill(devgui::window(ui, key, title, options));
-#else
         auto window = closable ? devgui::window(ui, key, title, shown, options) : devgui::window(ui, key, title, options);
         if (window.isOpen()) {
             response = devgui::button(ui, "button"_key, "Button");
         }
         return window.isOpen();
-#endif
     }
 };
 
