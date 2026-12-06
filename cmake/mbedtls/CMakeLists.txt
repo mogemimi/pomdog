@@ -1,8 +1,8 @@
-cmake_minimum_required(VERSION 3.31)
+cmake_minimum_required(VERSION 4.4)
 project(mbedtls C)
 
-# NOTE: Remove /RTC1 option from default compiler options for Visual Studio
-STRING(REGEX REPLACE "/RTC(su|[1su])" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+# NOTE: Disable the MSVC runtime checks (/RTC1) that CMake enables in Debug builds by default.
+set(CMAKE_MSVC_RUNTIME_CHECKS "")
 
 cmake_path(SET THIRDPARTY_DIR    NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../../thirdparty")
 cmake_path(SET MBEDTLS_DIR       NORMALIZE "${THIRDPARTY_DIR}/mbedtls")

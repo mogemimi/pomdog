@@ -1,8 +1,8 @@
-cmake_minimum_required(VERSION 3.31)
+cmake_minimum_required(VERSION 4.4)
 project(pomdog_app_settings CXX)
 
-# NOTE: Remove /RTC1 option from default compiler options for Visual Studio
-STRING(REGEX REPLACE "/RTC(su|[1su])" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+# NOTE: Disable the MSVC runtime checks (/RTC1) that CMake enables in Debug builds by default.
+set(CMAKE_MSVC_RUNTIME_CHECKS "")
 
 set(POMDOG_ENABLE_EMSCRIPTEN_PTHREAD 0 CACHE BOOL "Enable pthread in emscripten")
 

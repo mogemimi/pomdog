@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.31)
+cmake_minimum_required(VERSION 4.4)
 project(pomdog)
 
 option(POMDOG_BUILD_EXAMPLES "Build example applications" ${PROJECT_IS_TOP_LEVEL})
