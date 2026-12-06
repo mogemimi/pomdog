@@ -8,13 +8,6 @@
 #define POMDOG_MSVC_SUPPRESS_WARNING_POP __pragma(warning(pop))
 #define POMDOG_MSVC_SUPPRESS_WARNING(w) __pragma(warning(disable : w))
 
-// NOTE: Visual Studio 2026 or later (_MSC_VER >= 1950)
-#if _MSC_VER >= 1950
-#define POMDOG_MSVC_SUPPRESS_WARNING_1950(w) __pragma(warning(disable : w))
-#else
-#define POMDOG_MSVC_SUPPRESS_WARNING_1950(w)
-#endif
-
 // NOTE: Visual Studio 2026 or later (_MSC_VER >= 1951)
 #if _MSC_VER >= 1951
 #define POMDOG_MSVC_SUPPRESS_WARNING_1951(w) __pragma(warning(disable : w))
@@ -26,7 +19,6 @@
 #define POMDOG_MSVC_SUPPRESS_WARNING_PUSH
 #define POMDOG_MSVC_SUPPRESS_WARNING_POP
 #define POMDOG_MSVC_SUPPRESS_WARNING(w)
-#define POMDOG_MSVC_SUPPRESS_WARNING_1950(w)
 #define POMDOG_MSVC_SUPPRESS_WARNING_1951(w)
 #endif
 
@@ -118,7 +110,7 @@
     POMDOG_MSVC_SUPPRESS_WARNING(4710)                               \
     POMDOG_MSVC_SUPPRESS_WARNING(4711)                               \
     POMDOG_MSVC_SUPPRESS_WARNING(4820)                               \
-    POMDOG_MSVC_SUPPRESS_WARNING_1950(4865)                          \
+    POMDOG_MSVC_SUPPRESS_WARNING(4865)                               \
     POMDOG_MSVC_SUPPRESS_WARNING(4986)                               \
     POMDOG_MSVC_SUPPRESS_WARNING(5026)                               \
     POMDOG_MSVC_SUPPRESS_WARNING(5027)                               \
