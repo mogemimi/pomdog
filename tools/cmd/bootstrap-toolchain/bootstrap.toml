@@ -206,18 +206,18 @@ out_file = "ffmpeg.exe"
 sha256 = "5e6560100382843f6bc6e163c958ed4f0f5a2e479e63faf101b998d349915a43"
 
 [[download_tools]]
-url = "https://evermeet.cx/ffmpeg/ffmpeg-126626-g7070fe638e9.zip"
+url = "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffmpeg.zip"
 platform = "mac_amd64"
 in_file = "ffmpeg"
 out_file = "ffmpeg"
-sha256 = "c074e7e76820ab20167e1f154d8036b96f93944086a144afbbed5b9f22845d08"
+sha256 = "35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e"
 
 [[download_tools]]
-url = "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795261780_N-129157-g9ced9e345c/ffmpeg.zip"
+url = "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip"
 platform = "mac_arm64"
 in_file = "ffmpeg"
 out_file = "ffmpeg"
-sha256 = "db5027ab3575f9bf74440033c3ba7b773caa49c4283c09fd724ef3842c74fc75"
+sha256 = "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1"
 
 [[download_tools]]
 url = "https://github.com/shader-slang/slang/releases/download/v2026.22/slang-2026.22-linux-x86_64.zip"
