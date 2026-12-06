@@ -20,7 +20,7 @@ func main() {
 	flag.StringVar(&options.AppDir, "appdir", "./examples/app", "specify app directory")
 	flag.StringVar(&options.BuildDir, "builddir", "./build", "specify build directory")
 	flag.StringVar(&options.PomdogDir, "pomdogdir", ".", "specify pomdog directory")
-	flag.StringVar(&options.CMakeGenerator, "cmake-generator", "", "specify CMake generator (e.g., 'Visual Studio 17', 'Visual Studio 18', 'Ninja')")
+	flag.StringVar(&options.CMakeGenerator, "cmake-generator", "", "specify CMake generator (e.g., 'Visual Studio 18', 'Ninja')")
 	flag.BoolVar(&options.SkipCppBuild, "skip-cpp", false, "skip cpp build")
 	flag.BoolVar(&options.SkipDownload, "skip-download", false, "skip download")
 	flag.Parse()

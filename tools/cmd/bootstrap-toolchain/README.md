@@ -37,7 +37,7 @@ bootstrap-toolchain [options] <config files...>
 | `-appdir <path>` | Specify app directory (default: `./examples/app`) |
 | `-builddir <path>` | Specify build directory (default: `./build`) |
 | `-pomdogdir <path>` | Specify Pomdog repository root directory (default: `.`) |
-| `-cmake-generator <name>` | Specify CMake generator (e.g., `Visual Studio 17`, `Visual Studio 18`, `Ninja`, `Xcode`) |
+| `-cmake-generator <name>` | Specify CMake generator (e.g., `Visual Studio 18`, `Ninja`, `Xcode`) |
 | `-skip-cpp` | Skip building C++ tools (ninja, spirv-cross, flatc, zstd) |
 | `-skip-download` | Skip downloading external tools |
 
