@@ -47,9 +47,6 @@ cd path/to/pomdog
 # Visual Studio 2026
 cmake -S . -B build/windows -G "Visual Studio 18 2026"
 
-# Visual Studio 2022
-cmake -S . -B build/windows -G "Visual Studio 17 2022"
-
 # Build
 cmake --build build/windows --config Debug
 

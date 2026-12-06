@@ -10,7 +10,7 @@ The following software is required:
 - [CMake](https://cmake.org/) (3.31 or later; 4.2 or later for the [Visual Studio 2026 generator](https://cmake.org/cmake/help/v4.2/generator/Visual%20Studio%2018%202026.html))
 - [Go](https://go.dev/) >= 1.26
 - For Windows:
-  - Visual Studio 2026 (recommended) or Visual Studio 2022
+  - Visual Studio 2026
 - For macOS:
   - A recent Xcode with C++23 support. The current [macOS CI](../.github/workflows/build-macos.yml) selects Xcode 16.4.
   - The Metal toolchain of Xcode, which the asset build uses to compile Metal shaders. If Xcode does not include it, run `xcodebuild -downloadComponent metaltoolchain`.
@@ -58,9 +58,6 @@ cd path/to/pomdog
 # Visual Studio 2026
 cmake -S . -B build/windows -G "Visual Studio 18 2026"
 
-# Visual Studio 2022
-cmake -S . -B build/windows -G "Visual Studio 17 2022"
-
 # Build
 cmake --build build/windows --config Debug
 cmake --build build/windows --config Release
@@ -69,8 +66,6 @@ cmake --build build/windows --config Release
 ./build/windows/tests/Debug/pomdog_tests.exe
 ./build/windows/tests/Release/pomdog_tests.exe
 ```
-
-Use Visual Studio 2026 for engine development. CI also covers Visual Studio 2022.
 
 ### clang-cl
 
@@ -197,9 +192,6 @@ cd path/to/pomdog
 # Visual Studio 2026
 cmake -S . -B build/windows_asan -G "Visual Studio 18 2026" -DPOMDOG_USE_ADDRESS_SANITIZER=1
 
-# Visual Studio 2022
-cmake -S . -B build/windows_asan -G "Visual Studio 17 2022" -DPOMDOG_USE_ADDRESS_SANITIZER=1
-
 # Build
 cmake --build build/windows_asan --config Debug
 cmake --build build/windows_asan --config Release
@@ -294,7 +286,7 @@ The checked-in [GitHub Actions workflows](../.github/workflows) define the follo
 
 | Platform | Toolchain | Configurations |
 |:---|:---|:---|
-| Windows (x64) | MSVC (Visual Studio 2026),<br>MSVC (Visual Studio 2022) | Debug, Release,<br>ASan + Debug, ASan + Release |
+| Windows (x64) | MSVC (Visual Studio 2026) | Debug, Release,<br>ASan + Debug, ASan + Release |
 | Windows (x64) | clang-cl (Visual Studio 2026) | Debug, Release |
 | Windows (ARM64) | MSVC (Visual Studio 2026),<br>clang-cl (Visual Studio 2026) | Debug, Release |
 | macOS (Intel),<br>macOS (Apple Silicon) | Apple Clang (Xcode) | Debug, Release,<br>ASan + Debug, ASan + Release |

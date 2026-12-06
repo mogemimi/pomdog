@@ -63,7 +63,7 @@ their own, with their dependencies.
 | Gamepad | DirectInput | IOKit (IOHIDManager) | Input Subsystem | Emscripten Gamepad API |
 | Keyboard/Mouse | Raw Input / Win32 | Cocoa | X11 | Emscripten HTML5 Events |
 | Network | WinSock2 | POSIX Socket | POSIX Socket | Fetch API, WebSocket API |
-| Compiler Toolchain | MSVC (Visual Studio 2026 / 2022) | Apple Clang (Xcode) | Clang<br>GCC | emcc (Emscripten Compiler Frontend) |
+| Compiler Toolchain | MSVC (Visual Studio 2026) | Apple Clang (Xcode) | Clang<br>GCC | emcc (Emscripten Compiler Frontend) |
 
 ## Libraries and dependencies
 
