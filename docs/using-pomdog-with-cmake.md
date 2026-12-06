@@ -10,8 +10,12 @@ for compiler policies and maintaining the engine's build definitions.
 
 ## Prepare the engine
 
-Use CMake 3.31 or later and a C++23 compiler supported by the
+Use CMake 4.4 or later and a C++23 compiler supported by the
 [development guide](developing-pomdog-game-engine.md#prerequisites).
+Also require CMake 4.4 in the root CMakeLists.txt, as the examples below do.
+Pomdog builds its libraries without the MSVC runtime checks (`/RTC1`) through
+`CMAKE_MSVC_RUNTIME_CHECKS`, which works only when the root project sets policy
+[CMP0184](https://cmake.org/cmake/help/latest/policy/CMP0184.html) to NEW.
 Initialize Pomdog's submodules and run `tools/script/bootstrap.sh` from the
 Pomdog checkout before configuring the project. This prepares tools and generates
 FlatBuffers code in `build/schemas-cpp` and `build/schemas-go` in that checkout.
@@ -51,7 +55,7 @@ relative path such as `pomdog/build/tools/ninja` fails.
 For a workspace containing a `pomdog/` checkout and `simulation/main.cpp`:
 
 ```cmake
-cmake_minimum_required(VERSION 3.31)
+cmake_minimum_required(VERSION 4.4)
 project(my_game_workspace CXX)
 
 set(POMDOG_EXCLUDE_FROM_ALL ON CACHE BOOL "Build only required engine libraries")
@@ -142,7 +146,7 @@ library and executable directory. The following example assumes `game_logic`,
 `simulation`, and `viewer` each contain their own CMakeLists.txt:
 
 ```cmake
-cmake_minimum_required(VERSION 3.31)
+cmake_minimum_required(VERSION 4.4)
 project(my_game_workspace CXX)
 
 set(POMDOG_EXCLUDE_FROM_ALL ON CACHE BOOL "Build only required engine libraries")

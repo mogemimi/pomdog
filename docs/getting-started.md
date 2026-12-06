@@ -6,7 +6,7 @@ Create a game or application with the quickstart tool, then build it with the co
 
 - [Git](https://www.git-scm.com/)
 - [Go](https://go.dev/) (1.26 or later; see the tool go.mod files)
-- [CMake](https://cmake.org/) (3.31 or later; 4.2 or later for the [Visual Studio 2026 generator](https://cmake.org/cmake/help/v4.2/generator/Visual%20Studio%2018%202026.html))
+- [CMake](https://cmake.org/) (4.4 or later)
 - For Windows: Visual Studio 2026
 - For macOS: a recent Xcode with C++23 support. The current CI selects Xcode 16.4; see [build-macos.yml](../.github/workflows/build-macos.yml).
 - For Linux: Ninja, Clang or GCC. See [Setting Up Development Environment on Ubuntu](setting-up-development-environment-on-ubuntu.md).

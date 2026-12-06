@@ -7,7 +7,7 @@ To build the engine, set up the tools below and bootstrap the checkout. For crea
 The following software is required:
 
 - [Git](https://www.git-scm.com/)
-- [CMake](https://cmake.org/) (3.31 or later; 4.2 or later for the [Visual Studio 2026 generator](https://cmake.org/cmake/help/v4.2/generator/Visual%20Studio%2018%202026.html))
+- [CMake](https://cmake.org/) (4.4 or later)
 - [Go](https://go.dev/) >= 1.26
 - For Windows:
   - Visual Studio 2026

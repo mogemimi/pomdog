@@ -4,7 +4,7 @@
 
 - Ubuntu 26.04 (Resolute), the release targeted by these commands
 - A C++23-capable compiler
-- CMake 3.31 or later
+- CMake 4.4 or later
 - Go 1.26 or later, as required by the checked-in Go tool modules
 
 ## Install Clang and build tools
@@ -17,12 +17,16 @@ to add the Ubuntu 24.04 (Noble) LLVM repository to a 26.04 installation.
 ```sh
 sudo apt-get update
 sudo apt-get install -y \
-    build-essential git ninja-build cmake \
+    build-essential git ninja-build \
     clang-21 clang-tools-21 clang-format-21 clangd-21 lld-21 \
     libc++-21-dev libc++abi-21-dev
 ```
 
-Check `cmake --version` (3.31 or later) and `go version` (1.26 or later).
+Ubuntu 26.04 packages CMake 4.2, which is older than Pomdog requires. Install
+CMake 4.4 or later from [cmake.org](https://cmake.org/download/) or
+[Kitware's APT repository](https://apt.kitware.com/).
+
+Check `cmake --version` (4.4 or later) and `go version` (1.26 or later).
 Install Go using the [official installation instructions](https://go.dev/doc/install)
 if the distribution package is older than the Go tool modules require.
 

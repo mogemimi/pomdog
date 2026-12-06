@@ -89,7 +89,8 @@ reusing a cache, set `-DPOMDOG_USE_LTO=OFF` explicitly. Requesting both is an er
 MemorySanitizer is not a supported configuration.
 AddressSanitizer is not configured for clang-cl; requesting it with clang-cl is an error.
 
-MSVC consumers must remove incompatible `/RTC` options and copy the ASan runtime
+MSVC consumers must turn off the incompatible `/RTC` options with
+`set(CMAKE_MSVC_RUNTIME_CHECKS "")` and copy the ASan runtime
 beside the executable using `pomdog_copy_asan_runtime`. Follow the complete
 [sanitizer build instructions](developing-pomdog-game-engine.md#address-sanitizer-builds).
 
