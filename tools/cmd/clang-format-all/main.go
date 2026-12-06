@@ -36,10 +36,6 @@ func main() {
 			searchPaths = append(searchPaths, "${programfiles}/LLVM/bin/clang-format.exe")
 			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Professional/VC/Tools/Llvm/bin/clang-format.exe")
 			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/bin/clang-format.exe")
-			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/2022/Professional/VC/Tools/Llvm/bin/clang-format.exe")
-			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/2022/Community/VC/Tools/Llvm/bin/clang-format.exe")
-			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/2019/Professional/VC/Tools/Llvm/bin/clang-format.exe")
-			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/2019/Community/VC/Tools/Llvm/bin/clang-format.exe")
 		}
 
 		for _, s := range searchPaths {

@@ -8,7 +8,7 @@ A command-line tool for running clang-format on multiple files in parallel.
 - **Auto-discovery on Windows**: Automatically searches for clang-format in common installation paths:
   - System PATH
   - LLVM installation (`C:\Program Files\LLVM\bin`)
-  - Visual Studio 2019/2022/2026 (Professional and Community editions)
+  - Visual Studio 2026 (Professional and Community editions)
 - **Custom executable path**: Option to specify a custom clang-format executable
 - **Glob pattern support**: Format multiple files using glob patterns
 
