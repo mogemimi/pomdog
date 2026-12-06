@@ -11,17 +11,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, windows-2022, windows-11-arm]
+        os: [windows-latest, windows-11-arm]
         build_config: [Debug, Release]
         build_targets:
           - cmake_flags: ""
           - cmake_flags: -DPOMDOG_USE_ADDRESS_SANITIZER=1
           - cmake_flags: -T ClangCL
         exclude:
-          # NOTE: clang-cl builds run with Visual Studio 2026 only.
-          - os: windows-2022
-            build_targets:
-              cmake_flags: -T ClangCL
           # NOTE: MSVC ships AddressSanitizer for ARM64 as a preview.
           - os: windows-11-arm
             build_targets:
@@ -29,9 +25,6 @@ jobs:
         include:
           - os: windows-latest
             cmake_generator: "Visual Studio 18"
-            cmake_platform: x64
-          - os: windows-2022
-            cmake_generator: "Visual Studio 17"
             cmake_platform: x64
           - os: windows-11-arm
             cmake_generator: "Visual Studio 18"
