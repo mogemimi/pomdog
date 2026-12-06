@@ -242,6 +242,17 @@ UTF-16, UTF-32, Shift-JIS, or another encoding; make that contract explicit.
 For UTF-8 text, do not truncate by byte count, and keep byte sequences valid
 before handing them to font rendering.
 
+In source code, write characters that are invisible or look like other
+characters, such as spaces, joiners, dashes, and quotation marks, as delimited
+escapes `\u{...}` with at least four hex digits, and name the character in a
+comment. The braces end the escape, so digits that follow stay text. Keep other
+text, such as CJK letters, literal.
+
+```cpp
+case U'\u{3000}': // Ideographic space
+const std::string text = "12\u{2007}34"; // Figure space between "12" and "34"
+```
+
 ## Where order is observable
 
 Define the processing order when it affects results: entity traversal in the ECS,
