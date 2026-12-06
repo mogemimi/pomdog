@@ -186,16 +186,11 @@ target_link_options(pomdog_sanitizer_settings INTERFACE
 )
 
 # NOTE: AVX is an x86-64 extension. CMAKE_CXX_COMPILER_ARCHITECTURE_ID names the
-# compiler's target; CMAKE_SYSTEM_PROCESSOR names the host in Visual Studio
-# `-A ARM64` builds. An Apple universal build lists several architectures and
-# shares compile options across its slices, so it gets no AVX flag.
-if(CMAKE_CXX_COMPILER_ARCHITECTURE_ID)
-    set(_pomdog_target_arch "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
-else()
-    # NOTE: CMake before 4.1 leaves the ID empty for GCC and Clang.
-    set(_pomdog_target_arch "${CMAKE_SYSTEM_PROCESSOR}")
-endif()
-if(NOT EMSCRIPTEN AND _pomdog_target_arch MATCHES "^(x64|x86_64|AMD64)$")
+# compiler's target (x64 for the MSVC ABI, x86_64 elsewhere), whereas
+# CMAKE_SYSTEM_PROCESSOR names the host in Visual Studio `-A ARM64` builds.
+# An Apple universal build lists several architectures and shares compile
+# options across its slices, so it gets no AVX flag.
+if(CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|x86_64)$")
     set(_pomdog_use_avx ON)
 else()
     set(_pomdog_use_avx OFF)
