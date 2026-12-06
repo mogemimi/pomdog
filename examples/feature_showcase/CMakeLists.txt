@@ -251,8 +251,8 @@ if(APPLE)
 endif()
 
 set_target_properties(${PRODUCT_NAME} PROPERTIES
-    # Change working directory in Visual Studio
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    # Change the debugger working directory in Visual Studio and Xcode
+    DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 
     # Xcode
     XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH[variant=Debug] "YES"
