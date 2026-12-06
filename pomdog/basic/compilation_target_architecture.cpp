@@ -32,8 +32,8 @@ namespace pomdog {
 //---------------------------------------------------------------------------
 // NOTE: How to check C++ compiler versions
 //---------------------------------------------------------------------------
-// ## Visual Studio 2019
-// _MSC_VER == 1920
+// ## Visual Studio 2026
+// _MSC_VER == 1950
 //
 // ## Clang 3.6.0
 // ((__clang_major__*100) + (__clang_minor__*10) + __clang_patchlevel__)
@@ -61,8 +61,8 @@ namespace pomdog {
 #else
 #error "Required C++11 features are not supported on this older version of Clang."
 #endif
-#elif defined(_MSC_VER) && (_MSC_VER >= 1920)
-// Minimum MSVC version verified (Visual Studio 2019 or later).
+#elif defined(_MSC_VER) && (_MSC_VER >= 1950)
+// Minimum MSVC version verified (Visual Studio 2026 or later).
 #elif defined(__GNUC__) && (__cplusplus >= 202002L)
 // Minimum C++ standard verified in GCC (C++20 or later).
 // See https://gcc.gnu.org/projects/cxx-status.html#cxx20
@@ -88,7 +88,7 @@ namespace pomdog {
 #endif
 #endif
 
-#if defined(_MSC_VER) && (_MSC_VER >= 1900)
+#if defined(_MSC_VER)
 #if defined(_DEBUG) && defined(NDEBUG)
 // NOTE: _DEBUG is defined when the /LDd, /MDd, or /MTd compiler option is set.
 //       NDEBUG is defined when the /DNDEBUG compiler option is set (usually in release builds).
