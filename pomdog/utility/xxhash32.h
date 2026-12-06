@@ -16,11 +16,7 @@ namespace pomdog::hash::detail {
 [[nodiscard]] inline constexpr u32
 rotl32(u32 v, i32 x) noexcept
 {
-#if defined(_MSC_VER) && (_MSC_VER <= 1927)
-    return ((v << x) | (v >> (32 - x)));
-#else
     return std::rotl(v, x);
-#endif
 }
 
 } // namespace pomdog::hash::detail
