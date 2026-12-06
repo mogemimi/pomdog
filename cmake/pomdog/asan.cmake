@@ -14,18 +14,11 @@ function(pomdog_copy_asan_runtime target)
 
     cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH _asan_runtime_dir)
 
-    set(_asan_files
-        clang_rt.asan_dynamic-x86_64.dll
-        clang_rt.asan_dbg_dynamic-x86_64.dll
-        llvm-symbolizer.exe
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different -t "$<TARGET_FILE_DIR:${target}>"
+            "${_asan_runtime_dir}/clang_rt.asan_dynamic-x86_64.dll"
+            "${_asan_runtime_dir}/clang_rt.asan_dbg_dynamic-x86_64.dll"
+            "${_asan_runtime_dir}/llvm-symbolizer.exe"
+        COMMENT "Copying the AddressSanitizer runtime"
     )
-
-    foreach(_file IN LISTS _asan_files)
-        add_custom_command(TARGET ${target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${_asan_runtime_dir}/${_file}"
-                "$<TARGET_FILE_DIR:${target}>"
-            COMMENT "Copying ${_file} for AddressSanitizer"
-        )
-    endforeach()
 endfunction()
