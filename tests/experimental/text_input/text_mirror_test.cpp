@@ -94,17 +94,17 @@ TEST_CASE("TextMirror")
     }
     SUBCASE("a deletion keeps whole code points")
     {
-        mirror.reset("a\u00E9", 3, 3);
+        mirror.reset("a\u{00E9}", 3, 3);
         mirror.applyEdit("a", 1, 1, fieldID, events);
         const auto deleted = describe(events);
         REQUIRE(deleted == "delete(2,0)");
 
         // NOTE: The two letters share their first byte.
         events.clear();
-        mirror.reset("\u00E9", 2, 2);
-        mirror.applyEdit("\u00E8", 2, 2, fieldID, events);
+        mirror.reset("\u{00E9}", 2, 2);
+        mirror.applyEdit("\u{00E8}", 2, 2, fieldID, events);
         const auto replaced = describe(events);
-        REQUIRE(replaced == "delete(2,0) commit(\u00E8)");
+        REQUIRE(replaced == "delete(2,0) commit(\u{00E8})");
     }
     SUBCASE("a deleted selection")
     {

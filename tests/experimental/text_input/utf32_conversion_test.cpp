@@ -62,13 +62,13 @@ TEST_CASE("appendUTF8AsUTF32")
     SUBCASE("decodes one to four bytes")
     {
         const auto result = toUTF32("a\xC3\xA9\xE6\x97\xA5\xF0\x9F\x8E\xAE");
-        const std::u32string expected = U"a\u00E9日\U0001F3AE";
+        const std::u32string expected = U"a\u{00E9}日\u{1F3AE}";
         REQUIRE(result == expected);
     }
     SUBCASE("replaces each byte of a truncated sequence")
     {
         const auto result = toUTF32("\xE6\x97!");
-        const std::u32string expected = U"\uFFFD\uFFFD!";
+        const std::u32string expected = U"\u{FFFD}\u{FFFD}!";
         REQUIRE(result == expected);
     }
     SUBCASE("rejects overlong forms")
@@ -76,8 +76,8 @@ TEST_CASE("appendUTF8AsUTF32")
         // NOTE: Both encode U+002F, which takes one byte.
         const auto twoBytes = toUTF32("\xC0\xAF");
         const auto threeBytes = toUTF32("\xE0\x80\xAF");
-        const std::u32string expectedTwo = U"\uFFFD\uFFFD";
-        const std::u32string expectedThree = U"\uFFFD\uFFFD\uFFFD";
+        const std::u32string expectedTwo = U"\u{FFFD}\u{FFFD}";
+        const std::u32string expectedThree = U"\u{FFFD}\u{FFFD}\u{FFFD}";
         REQUIRE(twoBytes == expectedTwo);
         REQUIRE(threeBytes == expectedThree);
     }
@@ -85,8 +85,8 @@ TEST_CASE("appendUTF8AsUTF32")
     {
         const auto surrogate = toUTF32("\xED\xA0\x80");
         const auto tooLarge = toUTF32("\xF4\x90\x80\x80");
-        const std::u32string expectedSurrogate = U"\uFFFD\uFFFD\uFFFD";
-        const std::u32string expectedTooLarge = U"\uFFFD\uFFFD\uFFFD\uFFFD";
+        const std::u32string expectedSurrogate = U"\u{FFFD}\u{FFFD}\u{FFFD}";
+        const std::u32string expectedTooLarge = U"\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}";
         REQUIRE(surrogate == expectedSurrogate);
         REQUIRE(tooLarge == expectedTooLarge);
     }
@@ -103,7 +103,7 @@ TEST_CASE("appendUTF32AsUTF8")
 {
     SUBCASE("encodes each character")
     {
-        const auto result = toUTF8(U"a\u00E9日\U0001F3AE");
+        const auto result = toUTF8(U"a\u{00E9}日\u{1F3AE}");
         REQUIRE(result == "a\xC3\xA9\xE6\x97\xA5\xF0\x9F\x8E\xAE");
     }
     SUBCASE("replaces invalid code points")
@@ -117,7 +117,7 @@ TEST_CASE("appendUTF32AsUTF8")
 TEST_CASE("toUTF8Offset of UTF-32 text")
 {
     // NOTE: "a", U+65E5, and U+1F3AE take 1, 3, and 4 bytes in UTF-8.
-    const std::u32string_view text = U"a日\U0001F3AE";
+    const std::u32string_view text = U"a日\u{1F3AE}";
     REQUIRE(toUTF8Offset(text, 0) == 0);
     REQUIRE(toUTF8Offset(text, 1) == 1);
     REQUIRE(toUTF8Offset(text, 2) == 4);

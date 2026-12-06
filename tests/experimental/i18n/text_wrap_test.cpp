@@ -211,9 +211,9 @@ TEST_CASE("wrapText")
     SUBCASE("does not break at a figure space")
     {
         // NOTE: U+2007 FIGURE SPACE aligns digits and keeps them together.
-        const std::string text = "x 12\u200734";
+        const std::string text = "x 12\u{2007}34";
         auto result = wrapText(measureCodePoints, text, 60.0f, LineBreakLanguage::Default);
-        CHECK(result.wrappedText == "x\n12\u200734");
+        CHECK(result.wrappedText == "x\n12\u{2007}34");
 
         result = wrapText(measureCodePoints, text, 70.0f, LineBreakLanguage::Default);
         CHECK(result.wrappedText == text);
@@ -246,8 +246,8 @@ TEST_CASE("wrapText")
     }
     SUBCASE("does not start a Japanese line with halfwidth punctuation")
     {
-        const auto result = wrapText(measureCodePoints, "ｱｲｳ\uFF61ｴｵ", 35.0f, LineBreakLanguage::Japanese);
-        CHECK(result.wrappedText == "ｱｲ\nｳ\uFF61ｴ\nｵ");
+        const auto result = wrapText(measureCodePoints, "ｱｲｳ\u{FF61}ｴｵ", 35.0f, LineBreakLanguage::Japanese);
+        CHECK(result.wrappedText == "ｱｲ\nｳ\u{FF61}ｴ\nｵ");
     }
     SUBCASE("does not end a Japanese line with an opening bracket")
     {
@@ -292,7 +292,7 @@ TEST_CASE("wrapText")
         for (i32 width = 20; width <= 120; width += 10) {
             const auto result = wrapText(measureCodePoints, text, static_cast<f32>(width), LineBreakLanguage::Thai);
             for (const auto line : splitLines(result.wrappedText)) {
-                CHECK(firstCodePoint(line) != U'\u0E46');
+                CHECK(firstCodePoint(line) != U'\u{0E46}');
             }
         }
     }
@@ -305,7 +305,7 @@ TEST_CASE("wrapText")
     {
         // NOTE: Ko Kai (U+0E01) with Sara I (U+0E34) and Mai Ek (U+0E48) is
         // one character of three code points, wider than maxWidth.
-        const std::string syllable = "\u0E01\u0E34\u0E48";
+        const std::string syllable = "\u{0E01}\u{0E34}\u{0E48}";
         auto result = wrapText(measureCodePoints, syllable, 10.0f, LineBreakLanguage::Thai);
         CHECK(result.wrappedText == syllable);
         CHECK(result.lineCount == 1);
@@ -325,8 +325,8 @@ TEST_CASE("wrapText")
     {
         // NOTE: The flags of Japan (U+1F1EF U+1F1F5) and the United States
         // (U+1F1FA U+1F1F8), each two code points wide.
-        const std::string japan = "\U0001F1EF\U0001F1F5";
-        const std::string unitedStates = "\U0001F1FA\U0001F1F8";
+        const std::string japan = "\u{1F1EF}\u{1F1F5}";
+        const std::string unitedStates = "\u{1F1FA}\u{1F1F8}";
         auto result = wrapText(measureCodePoints, japan + unitedStates, 30.0f, LineBreakLanguage::Japanese);
         CHECK(result.wrappedText == japan + "\n" + unitedStates);
 
@@ -340,8 +340,8 @@ TEST_CASE("wrapText")
 
         // NOTE: Regional indicators pair up from the start of their run, so
         // the third one stands alone.
-        result = wrapText(measureCodePoints, japan + "\U0001F1FA", 20.0f, LineBreakLanguage::Japanese);
-        CHECK(result.wrappedText == japan + "\n\U0001F1FA");
+        result = wrapText(measureCodePoints, japan + "\u{1F1FA}", 20.0f, LineBreakLanguage::Japanese);
+        CHECK(result.wrappedText == japan + "\n\u{1F1FA}");
 
         result = wrapText(measureCodePoints, "やった" + japan, 40.0f, LineBreakLanguage::Japanese);
         CHECK(result.wrappedText == "やった\n" + japan);
@@ -351,7 +351,7 @@ TEST_CASE("wrapText")
         auto result = wrapText(measureCodePoints, "👍🏻👍🏻👍🏻", 35.0f, LineBreakLanguage::Default);
         CHECK(result.wrappedText == "👍🏻\n👍🏻\n👍🏻");
 
-        const std::string family = "👨\u200D👩\u200D👧";
+        const std::string family = "👨\u{200D}👩\u{200D}👧";
         result = wrapText(measureCodePoints, family, 25.0f, LineBreakLanguage::Default);
         CHECK(result.wrappedText == family);
         CHECK(result.lineCount == 1);

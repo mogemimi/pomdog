@@ -60,16 +60,16 @@ TEST_CASE("isCJKCharacter")
         CHECK_FALSE(isCJKCharacter(U'0'));
         CHECK_FALSE(isCJKCharacter(U' '));
         CHECK_FALSE(isCJKCharacter(U'\n'));
-        CHECK_FALSE(isCJKCharacter(U'\u3000'));
+        CHECK_FALSE(isCJKCharacter(U'\u{3000}'));
         CHECK_FALSE(isCJKCharacter(0x0E01));
     }
     SUBCASE("halfwidth CJK punctuation and full-width white parentheses")
     {
-        CHECK(isCJKCharacter(U'\uFF61'));
-        CHECK(isCJKCharacter(U'\uFF62'));
-        CHECK(isCJKCharacter(U'\uFF64'));
-        CHECK(isCJKCharacter(U'\uFF5F'));
-        CHECK(isCJKCharacter(U'\uFF60'));
+        CHECK(isCJKCharacter(U'\u{FF61}'));
+        CHECK(isCJKCharacter(U'\u{FF62}'));
+        CHECK(isCJKCharacter(U'\u{FF64}'));
+        CHECK(isCJKCharacter(U'\u{FF5F}'));
+        CHECK(isCJKCharacter(U'\u{FF60}'));
     }
 }
 
@@ -91,14 +91,14 @@ TEST_CASE("isLineStartProhibited")
         CHECK(isLineStartProhibited(U'ゃ'));
         CHECK(isLineStartProhibited(U'ョ'));
         CHECK(isLineStartProhibited(U'ー'));
-        CHECK(isLineStartProhibited(U'\u301C'));
+        CHECK(isLineStartProhibited(U'\u{301C}'));
         CHECK(isLineStartProhibited(U'ゕ'));
         CHECK(isLineStartProhibited(U'ヶ'));
         CHECK(isLineStartProhibited(0x31F0));
         CHECK(isLineStartProhibited(0x31FF));
-        CHECK(isLineStartProhibited(U'\uFF67'));
-        CHECK(isLineStartProhibited(U'\uFF6F'));
-        CHECK(isLineStartProhibited(U'\uFF70'));
+        CHECK(isLineStartProhibited(U'\u{FF67}'));
+        CHECK(isLineStartProhibited(U'\u{FF6F}'));
+        CHECK(isLineStartProhibited(U'\u{FF70}'));
     }
     SUBCASE("Japanese iteration marks and sound marks")
     {
@@ -110,28 +110,28 @@ TEST_CASE("isLineStartProhibited")
         CHECK(isLineStartProhibited(U'ヾ'));
         CHECK(isLineStartProhibited(U'゛'));
         CHECK(isLineStartProhibited(U'゜'));
-        CHECK(isLineStartProhibited(U'\uFF9E'));
-        CHECK(isLineStartProhibited(U'\uFF9F'));
+        CHECK(isLineStartProhibited(U'\u{FF9E}'));
+        CHECK(isLineStartProhibited(U'\u{FF9F}'));
     }
     SUBCASE("hyphens, closing quotation marks, and halfwidth punctuation")
     {
         CHECK(isLineStartProhibited(U'゠'));
-        CHECK(isLineStartProhibited(U'\u2010'));
-        CHECK(isLineStartProhibited(U'\u2013'));
-        CHECK(isLineStartProhibited(U'\u2019'));
-        CHECK(isLineStartProhibited(U'\u201D'));
-        CHECK(isLineStartProhibited(U'\u203A'));
-        CHECK(isLineStartProhibited(U'\u00BB'));
-        CHECK(isLineStartProhibited(U'\u301E'));
-        CHECK(isLineStartProhibited(U'\u301F'));
-        CHECK(isLineStartProhibited(U'\uFF60'));
-        CHECK(isLineStartProhibited(U'\u2986'));
-        CHECK(isLineStartProhibited(U'\uFF61'));
-        CHECK(isLineStartProhibited(U'\uFF63'));
-        CHECK(isLineStartProhibited(U'\uFF64'));
-        CHECK(isLineStartProhibited(U'\uFF65'));
-        CHECK(isLineStartProhibited(U'\u203C'));
-        CHECK(isLineStartProhibited(U'\u2049'));
+        CHECK(isLineStartProhibited(U'\u{2010}'));
+        CHECK(isLineStartProhibited(U'\u{2013}'));
+        CHECK(isLineStartProhibited(U'\u{2019}'));
+        CHECK(isLineStartProhibited(U'\u{201D}'));
+        CHECK(isLineStartProhibited(U'\u{203A}'));
+        CHECK(isLineStartProhibited(U'\u{00BB}'));
+        CHECK(isLineStartProhibited(U'\u{301E}'));
+        CHECK(isLineStartProhibited(U'\u{301F}'));
+        CHECK(isLineStartProhibited(U'\u{FF60}'));
+        CHECK(isLineStartProhibited(U'\u{2986}'));
+        CHECK(isLineStartProhibited(U'\u{FF61}'));
+        CHECK(isLineStartProhibited(U'\u{FF63}'));
+        CHECK(isLineStartProhibited(U'\u{FF64}'));
+        CHECK(isLineStartProhibited(U'\u{FF65}'));
+        CHECK(isLineStartProhibited(U'\u{203C}'));
+        CHECK(isLineStartProhibited(U'\u{2049}'));
     }
     SUBCASE("ASCII punctuation")
     {
@@ -160,8 +160,8 @@ TEST_CASE("isLineStartProhibited")
         CHECK_FALSE(isLineStartProhibited(U'漢'));
         CHECK_FALSE(isLineStartProhibited(U'「'));
         CHECK_FALSE(isLineStartProhibited(U'('));
-        CHECK_FALSE(isLineStartProhibited(U'\uFF62'));
-        CHECK_FALSE(isLineStartProhibited(U'\uFF71'));
+        CHECK_FALSE(isLineStartProhibited(U'\u{FF62}'));
+        CHECK_FALSE(isLineStartProhibited(U'\u{FF71}'));
         CHECK_FALSE(isLineStartProhibited(0x0E40));
         CHECK_FALSE(isLineStartProhibited(0x0E2E));
     }
@@ -176,10 +176,10 @@ TEST_CASE("isLineEndProhibited")
         CHECK(isLineEndProhibited(U'（'));
         CHECK(isLineEndProhibited(U'【'));
         CHECK(isLineEndProhibited(U'《'));
-        CHECK(isLineEndProhibited(U'\u301D'));
-        CHECK(isLineEndProhibited(U'\uFF5F'));
-        CHECK(isLineEndProhibited(U'\u2985'));
-        CHECK(isLineEndProhibited(U'\uFF62'));
+        CHECK(isLineEndProhibited(U'\u{301D}'));
+        CHECK(isLineEndProhibited(U'\u{FF5F}'));
+        CHECK(isLineEndProhibited(U'\u{2985}'));
+        CHECK(isLineEndProhibited(U'\u{FF62}'));
     }
     SUBCASE("ASCII opening brackets")
     {
@@ -189,10 +189,10 @@ TEST_CASE("isLineEndProhibited")
     }
     SUBCASE("opening quotation marks")
     {
-        CHECK(isLineEndProhibited(U'\u2018'));
-        CHECK(isLineEndProhibited(U'\u201C'));
-        CHECK(isLineEndProhibited(U'\u2039'));
-        CHECK(isLineEndProhibited(U'\u00AB'));
+        CHECK(isLineEndProhibited(U'\u{2018}'));
+        CHECK(isLineEndProhibited(U'\u{201C}'));
+        CHECK(isLineEndProhibited(U'\u{2039}'));
+        CHECK(isLineEndProhibited(U'\u{00AB}'));
     }
     SUBCASE("Thai leading vowels")
     {
@@ -206,7 +206,7 @@ TEST_CASE("isLineEndProhibited")
         CHECK_FALSE(isLineEndProhibited(U'あ'));
         CHECK_FALSE(isLineEndProhibited(U'」'));
         CHECK_FALSE(isLineEndProhibited(U')'));
-        CHECK_FALSE(isLineEndProhibited(U'\uFF63'));
+        CHECK_FALSE(isLineEndProhibited(U'\u{FF63}'));
         CHECK_FALSE(isLineEndProhibited(0x0E01));
     }
 }
@@ -215,17 +215,17 @@ TEST_CASE("isBreakableWhitespace")
 {
     SUBCASE("spaces")
     {
-        CHECK(isBreakableWhitespace(U'\u0020'));
-        CHECK(isBreakableWhitespace(U'\u0009'));
-        CHECK(isBreakableWhitespace(U'\u3000'));
-        CHECK(isBreakableWhitespace(U'\u2003'));
-        CHECK(isBreakableWhitespace(U'\u200B'));
+        CHECK(isBreakableWhitespace(U'\u{0020}'));
+        CHECK(isBreakableWhitespace(U'\u{0009}'));
+        CHECK(isBreakableWhitespace(U'\u{3000}'));
+        CHECK(isBreakableWhitespace(U'\u{2003}'));
+        CHECK(isBreakableWhitespace(U'\u{200B}'));
     }
     SUBCASE("no-break spaces and line terminators")
     {
-        CHECK_FALSE(isBreakableWhitespace(U'\u00A0'));
-        CHECK_FALSE(isBreakableWhitespace(U'\u2007'));
-        CHECK_FALSE(isBreakableWhitespace(U'\u202F'));
+        CHECK_FALSE(isBreakableWhitespace(U'\u{00A0}'));
+        CHECK_FALSE(isBreakableWhitespace(U'\u{2007}'));
+        CHECK_FALSE(isBreakableWhitespace(U'\u{202F}'));
         CHECK_FALSE(isBreakableWhitespace(U'\n'));
         CHECK_FALSE(isBreakableWhitespace(U'\r'));
     }

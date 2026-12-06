@@ -624,7 +624,7 @@ TEST_CASE("devgui::inputText with text input events")
     {
         // NOTE: The offsets keep whole characters, so the selection never
         // splits the two-byte letter.
-        send({commit("ab\u00E9d")});
+        send({commit("ab\u{00E9}d")});
         auto selection = makeEvent(textinput::TextInputEventKind::SetSelection, {});
         selection.caret = 1;
         selection.anchor = 4;
@@ -638,7 +638,7 @@ TEST_CASE("devgui::inputText with text input events")
         selection.caret = 3;
         selection.anchor = 3;
         send({selection, commit("X")});
-        REQUIRE(value == "abX\u00E9d");
+        REQUIRE(value == "abX\u{00E9}d");
         field = h.context.getFocusedTextField();
         REQUIRE(field.has_value());
         REQUIRE(field->caret == 3);

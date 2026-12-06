@@ -16,7 +16,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 namespace pomdog::i18n {
 namespace {
 
-constexpr char32_t zeroWidthJoiner = U'\u200D';
+constexpr char32_t zeroWidthJoiner = U'\u{200D}';
 
 /// Reports whether codePoint is a pictographic emoji. CJK and Thai text may
 /// break around it as around an ideograph.
@@ -83,15 +83,15 @@ isClosingPunctuation(char32_t codePoint) noexcept
     case U'〗':
     case U'〙':
     case U'〛':
-    case U'\u301E': // Double prime quotation mark
-    case U'\u301F': // Low double prime quotation mark
-    case U'\uFF60': // Full-width right white parenthesis
-    case U'\u2986': // Right white parenthesis
-    case U'\uFF61': // Halfwidth ideographic full stop
-    case U'\uFF63': // Halfwidth right corner bracket
-    case U'\uFF64': // Halfwidth ideographic comma
-    case U'\u203A': // Single right-pointing angle quotation mark
-    case U'\u00BB': // Right-pointing double angle quotation mark
+    case U'\u{301E}': // Double prime quotation mark
+    case U'\u{301F}': // Low double prime quotation mark
+    case U'\u{FF60}': // Full-width right white parenthesis
+    case U'\u{2986}': // Right white parenthesis
+    case U'\u{FF61}': // Halfwidth ideographic full stop
+    case U'\u{FF63}': // Halfwidth right corner bracket
+    case U'\u{FF64}': // Halfwidth ideographic comma
+    case U'\u{203A}': // Single right-pointing angle quotation mark
+    case U'\u{00BB}': // Right-pointing double angle quotation mark
         return true;
     default:
         return false;

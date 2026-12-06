@@ -76,49 +76,49 @@ bool isLineStartProhibited(char32_t codePoint) noexcept
 
     switch (codePoint) {
     // NOTE: Japanese and Chinese punctuation
-    case U'、':     // Ideographic comma
-    case U'。':     // Ideographic full stop
-    case U'，':     // Full-width comma
-    case U'．':     // Full-width full stop
-    case U'：':     // Full-width colon
-    case U'；':     // Full-width semicolon
-    case U'！':     // Full-width exclamation mark
-    case U'？':     // Full-width question mark
-    case U'）':     // Full-width right parenthesis
-    case U'］':     // Full-width right square bracket
-    case U'｝':     // Full-width right curly bracket
-    case U'」':     // Right corner bracket
-    case U'』':     // Right white corner bracket
-    case U'】':     // Right black lenticular bracket
-    case U'〉':     // Right angle bracket
-    case U'》':     // Right double angle bracket
-    case U'〕':     // Right tortoise shell bracket
-    case U'〗':     // Right white lenticular bracket
-    case U'〙':     // Right white tortoise shell bracket
-    case U'〛':     // Right white square bracket
-    case U'\u301E': // Double prime quotation mark
-    case U'\u301F': // Low double prime quotation mark
-    case U'\uFF60': // Full-width right white parenthesis
-    case U'\u2986': // Right white parenthesis
-    case U'\uFF61': // Halfwidth ideographic full stop
-    case U'\uFF63': // Halfwidth right corner bracket
-    case U'\uFF64': // Halfwidth ideographic comma
-    case U'\uFF65': // Halfwidth Katakana middle dot
-    case U'\u203C': // Double exclamation mark
-    case U'\u2047': // Double question mark
-    case U'\u2048': // Question exclamation mark
-    case U'\u2049': // Exclamation question mark
-    case U'ー':     // Katakana-hiragana prolonged sound mark
-    case U'\u301C': // Wave dash
-    case U'\uFF5E': // Full-width tilde
-    case U'・':     // Katakana middle dot
-    case U'\u2026': // Horizontal ellipsis
-    case U'\u2025': // Two dot leader
+    case U'、':       // Ideographic comma
+    case U'。':       // Ideographic full stop
+    case U'，':       // Full-width comma
+    case U'．':       // Full-width full stop
+    case U'：':       // Full-width colon
+    case U'；':       // Full-width semicolon
+    case U'！':       // Full-width exclamation mark
+    case U'？':       // Full-width question mark
+    case U'）':       // Full-width right parenthesis
+    case U'］':       // Full-width right square bracket
+    case U'｝':       // Full-width right curly bracket
+    case U'」':       // Right corner bracket
+    case U'』':       // Right white corner bracket
+    case U'】':       // Right black lenticular bracket
+    case U'〉':       // Right angle bracket
+    case U'》':       // Right double angle bracket
+    case U'〕':       // Right tortoise shell bracket
+    case U'〗':       // Right white lenticular bracket
+    case U'〙':       // Right white tortoise shell bracket
+    case U'〛':       // Right white square bracket
+    case U'\u{301E}': // Double prime quotation mark
+    case U'\u{301F}': // Low double prime quotation mark
+    case U'\u{FF60}': // Full-width right white parenthesis
+    case U'\u{2986}': // Right white parenthesis
+    case U'\u{FF61}': // Halfwidth ideographic full stop
+    case U'\u{FF63}': // Halfwidth right corner bracket
+    case U'\u{FF64}': // Halfwidth ideographic comma
+    case U'\u{FF65}': // Halfwidth Katakana middle dot
+    case U'\u{203C}': // Double exclamation mark
+    case U'\u{2047}': // Double question mark
+    case U'\u{2048}': // Question exclamation mark
+    case U'\u{2049}': // Exclamation question mark
+    case U'ー':       // Katakana-hiragana prolonged sound mark
+    case U'\u{301C}': // Wave dash
+    case U'\u{FF5E}': // Full-width tilde
+    case U'・':       // Katakana middle dot
+    case U'\u{2026}': // Horizontal ellipsis
+    case U'\u{2025}': // Two dot leader
 
     // NOTE: Japanese hyphens
-    case U'゠':     // Katakana-hiragana double hyphen
-    case U'\u2010': // Hyphen
-    case U'\u2013': // En dash
+    case U'゠':       // Katakana-hiragana double hyphen
+    case U'\u{2010}': // Hyphen
+    case U'\u{2013}': // En dash
 
     // NOTE: Japanese iteration marks
     case U'々': // Ideographic iteration mark
@@ -129,10 +129,10 @@ bool isLineStartProhibited(char32_t codePoint) noexcept
     case U'ヾ': // Katakana voiced iteration mark
 
     // NOTE: Japanese voiced and semi-voiced sound marks
-    case U'゛':     // Katakana-hiragana voiced sound mark
-    case U'゜':     // Katakana-hiragana semi-voiced sound mark
-    case U'\uFF9E': // Halfwidth Katakana voiced sound mark
-    case U'\uFF9F': // Halfwidth Katakana semi-voiced sound mark
+    case U'゛':       // Katakana-hiragana voiced sound mark
+    case U'゜':       // Katakana-hiragana semi-voiced sound mark
+    case U'\u{FF9E}': // Halfwidth Katakana voiced sound mark
+    case U'\u{FF9F}': // Halfwidth Katakana semi-voiced sound mark
 
     // NOTE: Japanese small kana
     case U'っ': // Hiragana small tsu
@@ -161,24 +161,24 @@ bool isLineStartProhibited(char32_t codePoint) noexcept
     case U'ヶ': // Katakana small ke
 
     // NOTE: Closing quotation marks
-    case U'\u2019': // Right single quotation mark
-    case U'\u201D': // Right double quotation mark
-    case U'\u203A': // Single right-pointing angle quotation mark
-    case U'\u00BB': // Right-pointing double angle quotation mark (French, Russian)
+    case U'\u{2019}': // Right single quotation mark
+    case U'\u{201D}': // Right double quotation mark
+    case U'\u{203A}': // Single right-pointing angle quotation mark
+    case U'\u{00BB}': // Right-pointing double angle quotation mark (French, Russian)
 
     // NOTE: Chinese punctuation and symbols
-    case U'\u00B7': // Middle dot (Chinese interpunct)
-    case U'％':     // Full-width percent sign
-    case U'℃':      // Degree Celsius
-    case U'°':      // Degree sign
+    case U'\u{00B7}': // Middle dot (Chinese interpunct)
+    case U'％':       // Full-width percent sign
+    case U'℃':        // Degree Celsius
+    case U'°':        // Degree sign
 
     // NOTE: Dashes used in Korean and Chinese text
-    case U'\u2014': // Em dash
-    case U'\u2015': // Horizontal bar
+    case U'\u{2014}': // Em dash
+    case U'\u{2015}': // Horizontal bar
 
     // NOTE: Thai repetition and abbreviation marks
-    case U'\u0E46': // Mai Yamok
-    case U'\u0E2F': // Paiyannoi
+    case U'\u{0E46}': // Mai Yamok
+    case U'\u{0E2F}': // Paiyannoi
 
     // NOTE: ASCII closing brackets and punctuation
     case U')':
@@ -203,28 +203,28 @@ bool isLineEndProhibited(char32_t codePoint) noexcept
 {
     switch (codePoint) {
     // NOTE: Japanese and Chinese opening brackets
-    case U'（':     // Full-width left parenthesis
-    case U'［':     // Full-width left square bracket
-    case U'｛':     // Full-width left curly bracket
-    case U'「':     // Left corner bracket
-    case U'『':     // Left white corner bracket
-    case U'【':     // Left black lenticular bracket
-    case U'〈':     // Left angle bracket
-    case U'《':     // Left double angle bracket
-    case U'〔':     // Left tortoise shell bracket
-    case U'〖':     // Left white lenticular bracket
-    case U'〘':     // Left white tortoise shell bracket
-    case U'〚':     // Left white square bracket
-    case U'\u301D': // Reversed double prime quotation mark
-    case U'\uFF5F': // Full-width left white parenthesis
-    case U'\u2985': // Left white parenthesis
-    case U'\uFF62': // Halfwidth left corner bracket
+    case U'（':       // Full-width left parenthesis
+    case U'［':       // Full-width left square bracket
+    case U'｛':       // Full-width left curly bracket
+    case U'「':       // Left corner bracket
+    case U'『':       // Left white corner bracket
+    case U'【':       // Left black lenticular bracket
+    case U'〈':       // Left angle bracket
+    case U'《':       // Left double angle bracket
+    case U'〔':       // Left tortoise shell bracket
+    case U'〖':       // Left white lenticular bracket
+    case U'〘':       // Left white tortoise shell bracket
+    case U'〚':       // Left white square bracket
+    case U'\u{301D}': // Reversed double prime quotation mark
+    case U'\u{FF5F}': // Full-width left white parenthesis
+    case U'\u{2985}': // Left white parenthesis
+    case U'\u{FF62}': // Halfwidth left corner bracket
 
     // NOTE: Opening quotation marks
-    case U'\u2018': // Left single quotation mark
-    case U'\u201C': // Left double quotation mark
-    case U'\u2039': // Single left-pointing angle quotation mark
-    case U'\u00AB': // Left-pointing double angle quotation mark (French, Russian)
+    case U'\u{2018}': // Left single quotation mark
+    case U'\u{201C}': // Left double quotation mark
+    case U'\u{2039}': // Single left-pointing angle quotation mark
+    case U'\u{00AB}': // Left-pointing double angle quotation mark (French, Russian)
 
     // NOTE: ASCII opening brackets
     case U'(':
@@ -242,21 +242,21 @@ bool isBreakableWhitespace(char32_t codePoint) noexcept
     // U+2007 FIGURE SPACE, which aligns digits, and U+202F NARROW NO-BREAK
     // SPACE. Their Line_Break property is GL (glue).
     switch (codePoint) {
-    case U'\u0009': // Character tabulation
-    case U'\u0020': // Space
-    case U'\u2000': // En quad
-    case U'\u2001': // Em quad
-    case U'\u2002': // En space
-    case U'\u2003': // Em space
-    case U'\u2004': // Three-per-em space
-    case U'\u2005': // Four-per-em space
-    case U'\u2006': // Six-per-em space
-    case U'\u2008': // Punctuation space
-    case U'\u2009': // Thin space
-    case U'\u200A': // Hair space
-    case U'\u200B': // Zero width space
-    case U'\u205F': // Medium mathematical space
-    case U'\u3000': // Ideographic space
+    case U'\u{0009}': // Character tabulation
+    case U'\u{0020}': // Space
+    case U'\u{2000}': // En quad
+    case U'\u{2001}': // Em quad
+    case U'\u{2002}': // En space
+    case U'\u{2003}': // Em space
+    case U'\u{2004}': // Three-per-em space
+    case U'\u{2005}': // Four-per-em space
+    case U'\u{2006}': // Six-per-em space
+    case U'\u{2008}': // Punctuation space
+    case U'\u{2009}': // Thin space
+    case U'\u{200A}': // Hair space
+    case U'\u{200B}': // Zero width space
+    case U'\u{205F}': // Medium mathematical space
+    case U'\u{3000}': // Ideographic space
         return true;
     default:
         return false;
