@@ -40,13 +40,13 @@ go -C tools/cmd/spirv-to-dxbc build -o "$out/spirv-to-dxbc" .
 
 ## Use it in the asset build
 
-Bootstrap builds `spirv-to-dxbc` into `build/tools/`. Pass `--experimental-spirv-to-dxbc` to the asset build:
+Bootstrap builds `spirv-to-dxbc` into `build/tools/`. Pass `--experimental-shader-converters` to the asset build:
 
 ```sh
-./tools/script/assetbuild.sh --experimental-spirv-to-dxbc
+./tools/script/assetbuild.sh --experimental-shader-converters
 ```
 
-The script passes `-experimental-spirv-to-dxbc` to `shader-ninja-gen`, which converts SPIR-V to DXBC instead of compiling the HLSL of spirv-cross with fxc, and to `archive-ninja-gen`, which then generates the Windows archive on any OS. DXIL for Direct3D 12 still needs dxc on Windows, but no archive ships DXIL. Run the asset build without the option to return to fxc.
+The script passes `-experimental-spirv-to-dxbc` and `-experimental-spirv-to-metallib` to `shader-ninja-gen`, which converts SPIR-V to DXBC instead of compiling the HLSL of spirv-cross with fxc, and to Metal libraries with [spirv-to-metallib](../spirv-to-metallib/README.md) instead of the Metal toolchain. It passes every platform to `archive-ninja-gen` with `-platform`, so any OS generates every archive. DXIL for Direct3D 12 still needs dxc on Windows, but no archive ships DXIL. Run the asset build without the option to return to fxc.
 
 ## Verify the shaders on Windows
 
@@ -67,7 +67,7 @@ shaders=build/feature_showcase/content/shaders/d3d11
 ./tools/script/assetbuild.sh
 mkdir -p "$out/fxc"
 cp "$shaders"/*.dxbc "$out/fxc/"
-./tools/script/assetbuild.sh --experimental-spirv-to-dxbc
+./tools/script/assetbuild.sh --experimental-shader-converters
 "$out/verify_dxbc.exe" "$out/fxc" "$shaders" $(cd "$shaders" && ls *.dxbc | sed 's/\.dxbc$//')
 ./tools/script/assetbuild.sh
 ```
