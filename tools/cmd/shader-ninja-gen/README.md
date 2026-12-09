@@ -13,6 +13,8 @@ A code generator that produces [Ninja](https://ninja-build.org/) build files for
 - **Metal library compilation**: Compiles Metal Shading Language 2.1 to a Metal library (`.metallib`) for macOS 13.0 and later via the Xcode Metal compiler on macOS
 - **DXIL compilation**: Compiles HLSL to DXIL via DXC on Windows (SM 6.0)
 - **DXBC compilation**: Compiles HLSL to DXBC via FXC on Windows (SM 4.0), using `fxc-wrapper` to suppress verbose success messages
+- **Experimental DXBC conversion**: Optionally converts SPIR-V to DXBC with `spirv-to-dxbc` instead of FXC, on any OS
+- **Experimental Metal library conversion**: Optionally converts SPIR-V to Metal libraries with `spirv-to-metallib` instead of the Xcode Metal compiler, on any OS
 
 ## Prerequisites
 
@@ -30,6 +32,8 @@ A code generator that produces [Ninja](https://ninja-build.org/) build files for
 - **dxc** (Windows only): For compiling HLSL to DXIL
 - **fxc** (Windows only): For compiling HLSL to DXBC
 - **fxc-wrapper**: Wrapper around fxc that suppresses verbose success messages
+- **spirv-to-dxbc** (optional): For converting SPIR-V to DXBC without fxc, with `-experimental-spirv-to-dxbc`
+- **spirv-to-metallib** (optional): For converting SPIR-V to Metal libraries without Xcode, with `-experimental-spirv-to-metallib`
 
 ## Installation
 
@@ -57,6 +61,8 @@ shader-ninja-gen [options]
 | `-dxc <path>` | Path to DirectX Shader Compiler executable (auto-detected on Windows) |
 | `-fxc <path>` | Path to legacy HLSL compiler executable (auto-detected on Windows) |
 | `-link-validate` | Enable shader program link validation using `[[link]]` entries in the recipe |
+| `-experimental-spirv-to-dxbc` | Convert SPIR-V to DXBC with [spirv-to-dxbc](../spirv-to-dxbc/README.md) instead of compiling HLSL with fxc, on any OS. fxc is not needed |
+| `-experimental-spirv-to-metallib` | Convert SPIR-V to Metal libraries with [spirv-to-metallib](../spirv-to-metallib/README.md) instead of compiling MSL with the Xcode Metal compiler, on any OS. Xcode is not needed |
 
 ### Examples
 
@@ -96,8 +102,8 @@ The tool produces the following output layout under `-outdir`:
   reflect/          # FlatBuffers reflection data (.reflect)
   glsl/             # Minified GLSL 4.10 for desktop OpenGL
   webgl/            # Minified GLSL ES 3.00 for WebGL / Emscripten
-  metal/            # Metal library (.metallib) compiled on macOS
-  d3d11/            # DXBC bytecode compiled with fxc (SM 4.0)
+  metal/            # Metal library (.metallib) compiled on macOS or converted with spirv-to-metallib
+  d3d11/            # DXBC bytecode compiled with fxc or converted with spirv-to-dxbc (SM 4.0)
   d3d12/            # DXIL bytecode compiled with dxc (SM 6.0)
   vk/               # SPIR-V binary for Vulkan
 ```
@@ -123,6 +129,8 @@ The tool produces the following output layout under `-outdir`:
   │   ├─► spirv-cross ─► Metal 2.1 ─► metal ─► metallib ───────────────► metal/*.metallib
   └───┼─► spirv-cross ─► HLSL ─┬─► dxc (SM 6.0) ───────────────────────► d3d12/*.dxil
       │                        └─► fxc (SM 4.0) ───────────────────────► d3d11/*.dxbc
+      ├─► spirv-to-dxbc (SM 4.0, experimental) ────────────────────────► d3d11/*.dxbc
+      ├─► spirv-to-metallib (experimental) ────────────────────────────► metal/*.metallib
       └─► strip-debug ─► copy ─────────────────────────────────────────► vk/*.spv
 ```
 

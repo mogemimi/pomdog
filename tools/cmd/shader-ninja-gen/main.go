@@ -26,6 +26,8 @@ type Env struct {
 	DxcPath         string
 	FxcPath         string
 	LinkValidate    bool
+	SpirvToDXBC     bool
+	SpirvToMetallib bool
 }
 
 func main() {
@@ -39,6 +41,8 @@ func main() {
 	flag.StringVar(&env.DxcPath, "dxc", "", "path to DirectX Shader Compiler executable (dxc.exe)")
 	flag.StringVar(&env.FxcPath, "fxc", "", "path to legacy HLSL compiler executable (fxc.exe)")
 	flag.BoolVar(&env.LinkValidate, "link-validate", false, "enable shader program link validation using [[link]] entries in the recipe")
+	flag.BoolVar(&env.SpirvToDXBC, "experimental-spirv-to-dxbc", false, "convert SPIR-V to Direct3D 11 DXBC with spirv-to-dxbc instead of fxc, on any OS")
+	flag.BoolVar(&env.SpirvToMetallib, "experimental-spirv-to-metallib", false, "convert SPIR-V to Metal libraries with spirv-to-metallib instead of the Metal toolchain, on any OS")
 	flag.Parse()
 
 	if runtime.GOOS == "windows" {
@@ -79,7 +83,7 @@ func main() {
 			}
 		}
 
-		if len(env.FxcPath) == 0 {
+		if len(env.FxcPath) == 0 && !env.SpirvToDXBC {
 			for _, dir := range windowsSDKDirs {
 				exe := filepath.ToSlash(filepath.Clean(os.ExpandEnv(dir + "/fxc.exe")))
 
@@ -239,6 +243,21 @@ func run(env *Env) error {
 		Command: "xcrun -sdk macosx metallib $in -o $out",
 	})
 
+	// NOTE: spirv-to-metallib converts the SPIR-V subset of the recipes to
+	// Metal libraries for macOS 13 without Xcode, so the experimental mode
+	// builds .metallib files on every OS. See docs/shader-compilation.md.
+	// Each conversion depends on the converter, so a rebuilt converter converts
+	// the shaders again.
+	spirvToMetallibExe := filepath.Join(env.ToolDir, "spirv-to-metallib")
+	if runtime.GOOS == "windows" {
+		spirvToMetallibExe += ".exe"
+	}
+	gen.AddVariable(ninja.NewVariableAsPath("spirv_to_metallib_exe", spirvToMetallibExe))
+	gen.AddRule(&ninja.Rule{
+		Name:    "convert_spirv_to_metallib",
+		Command: "$spirv_to_metallib_exe -i $in -o $out",
+	})
+
 	gen.AddVariable(ninja.NewVariableAsPath("dxc_exe", env.DxcPath))
 	gen.AddRule(&ninja.Rule{
 		Name:    "compile_dxil",
@@ -250,6 +269,20 @@ func run(env *Env) error {
 	gen.AddRule(&ninja.Rule{
 		Name:    "compile_dxbc",
 		Command: `$fxc_wrapper_exe "$fxc_exe" /nologo /T $stage /E $entrypoint /Fo $out $in`,
+	})
+
+	// NOTE: spirv-to-dxbc converts the SPIR-V subset of the recipes to
+	// Shader Model 4.0 DXBC without fxc, so the experimental mode builds DXBC
+	// on every OS. See docs/shader-compilation.md. Each conversion depends on
+	// the converter, so a rebuilt converter converts the shaders again.
+	spirvToDXBCExe := filepath.Join(env.ToolDir, "spirv-to-dxbc")
+	if runtime.GOOS == "windows" {
+		spirvToDXBCExe += ".exe"
+	}
+	gen.AddVariable(ninja.NewVariableAsPath("spirv_to_dxbc_exe", spirvToDXBCExe))
+	gen.AddRule(&ninja.Rule{
+		Name:    "convert_spirv_to_dxbc",
+		Command: "$spirv_to_dxbc_exe -i $in -o $out",
 	})
 
 	gen.AddRule(&ninja.Rule{
@@ -467,21 +500,30 @@ func run(env *Env) error {
 			compiled := filepath.Join(intermediateMetalDir, build.Name+".air")
 			shipping := filepath.Join(outMetalDir, build.Name+".metallib")
 
-			gen.AddBuild(&ninja.Build{
-				Rule:            "transpile_spirv_to_metal",
-				OutFile:         transpiled,
-				InFiles:         []string{spvFile},
-				ImplicitInFiles: []string{entryPointStamp},
-				Variables: []*ninja.Variable{
-					ninja.NewVariableAsString("stage", backendStage),
-					ninja.NewVariableAsString("entrypoint", build.EntryPoint),
-				},
-			})
+			if env.SpirvToMetallib {
+				gen.AddBuild(&ninja.Build{
+					Rule:            "convert_spirv_to_metallib",
+					OutFile:         shipping,
+					InFiles:         []string{spvFile},
+					ImplicitInFiles: []string{entryPointStamp, spirvToMetallibExe},
+				})
+			} else {
+				gen.AddBuild(&ninja.Build{
+					Rule:            "transpile_spirv_to_metal",
+					OutFile:         transpiled,
+					InFiles:         []string{spvFile},
+					ImplicitInFiles: []string{entryPointStamp},
+					Variables: []*ninja.Variable{
+						ninja.NewVariableAsString("stage", backendStage),
+						ninja.NewVariableAsString("entrypoint", build.EntryPoint),
+					},
+				})
+			}
 
 			// NOTE: The compile_metal and link_metal rules run the Metal compiler
 			// through `xcrun`, which comes with Xcode, so the build ships .metallib
 			// files only on macOS, as it ships DXIL and DXBC only on Windows.
-			if os := runtime.GOOS; os == "darwin" {
+			if os := runtime.GOOS; os == "darwin" && !env.SpirvToMetallib {
 				gen.AddBuild(&ninja.Build{
 					Rule:    "compile_metal",
 					OutFile: compiled,
@@ -512,16 +554,25 @@ func run(env *Env) error {
 				},
 			})
 
-			gen.AddBuild(&ninja.Build{
-				Rule:            "transpile_spirv_to_hlsl_sm40",
-				OutFile:         transpiledD3D11,
-				InFiles:         []string{spvFile},
-				ImplicitInFiles: []string{entryPointStamp},
-				Variables: []*ninja.Variable{
-					ninja.NewVariableAsString("stage", backendStage),
-					ninja.NewVariableAsString("entrypoint", build.EntryPoint),
-				},
-			})
+			if env.SpirvToDXBC {
+				gen.AddBuild(&ninja.Build{
+					Rule:            "convert_spirv_to_dxbc",
+					OutFile:         shippingD3D11,
+					InFiles:         []string{spvFile},
+					ImplicitInFiles: []string{entryPointStamp, spirvToDXBCExe},
+				})
+			} else {
+				gen.AddBuild(&ninja.Build{
+					Rule:            "transpile_spirv_to_hlsl_sm40",
+					OutFile:         transpiledD3D11,
+					InFiles:         []string{spvFile},
+					ImplicitInFiles: []string{entryPointStamp},
+					Variables: []*ninja.Variable{
+						ninja.NewVariableAsString("stage", backendStage),
+						ninja.NewVariableAsString("entrypoint", build.EntryPoint),
+					},
+				})
+			}
 
 			if os := runtime.GOOS; os == "windows" {
 				dxilProfile := func() string {
@@ -544,25 +595,27 @@ func run(env *Env) error {
 					},
 				})
 
-				dxbcProfile := func() string {
-					switch build.Stage {
-					case "vs":
-						return "vs_4_0"
-					case "ps":
-						return "ps_4_0"
-					}
-					return "unknown"
-				}()
+				if !env.SpirvToDXBC {
+					dxbcProfile := func() string {
+						switch build.Stage {
+						case "vs":
+							return "vs_4_0"
+						case "ps":
+							return "ps_4_0"
+						}
+						return "unknown"
+					}()
 
-				gen.AddBuild(&ninja.Build{
-					Rule:    "compile_dxbc",
-					OutFile: shippingD3D11,
-					InFiles: []string{transpiledD3D11},
-					Variables: []*ninja.Variable{
-						ninja.NewVariableAsString("stage", dxbcProfile),
-						ninja.NewVariableAsString("entrypoint", build.EntryPoint),
-					},
-				})
+					gen.AddBuild(&ninja.Build{
+						Rule:    "compile_dxbc",
+						OutFile: shippingD3D11,
+						InFiles: []string{transpiledD3D11},
+						Variables: []*ninja.Variable{
+							ninja.NewVariableAsString("stage", dxbcProfile),
+							ninja.NewVariableAsString("entrypoint", build.EntryPoint),
+						},
+					})
+				}
 			}
 		}
 		{
