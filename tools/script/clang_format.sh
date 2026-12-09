@@ -25,7 +25,9 @@ $ROOT_DIR/build/tools/clang-format-all \
     "examples/**/**/**/*.mm" \
     "examples/**/**/*.cpp" \
     "examples/**/**/*.h" \
-    "examples/**/**/*.mm"
+    "examples/**/**/*.mm" \
+    "tools/cmd/*/testdata/*.cpp" \
+    "tools/cmd/*/testdata/*.mm"
 
 $ROOT_DIR/build/tools/plain-text-format \
     --replace-crlf \
@@ -44,6 +46,8 @@ $ROOT_DIR/build/tools/plain-text-format \
     "pomdog/*/*/*.cpp" \
     "pomdog/*/*.mm" \
     "pomdog/*/*/*.mm" \
+    "tools/cmd/*/testdata/*.cpp" \
+    "tools/cmd/*/testdata/*.mm" \
     "tests/**/**/*.cpp" \
     "tests/**/**/*.h" \
     "tests/**/*.cpp" \
