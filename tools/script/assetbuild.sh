@@ -4,6 +4,25 @@ set -euo pipefail
 ROOT_DIR="$PWD"
 TOOLS_DIR="$ROOT_DIR/build/tools"
 
+# NOTE: --experimental-shader-converters converts SPIR-V to DXBC with
+# spirv-to-dxbc and to Metal libraries with spirv-to-metallib, instead of
+# compiling them with fxc and the Metal toolchain, so every host OS builds the
+# archives of every platform. Without it, archive-ninja-gen packs the archives
+# of the platforms whose shaders the host OS builds.
+SHADER_CONVERTER_FLAGS=""
+ARCHIVE_PLATFORM_FLAGS=""
+case "$*" in
+    "") ;;
+    --experimental-shader-converters)
+        SHADER_CONVERTER_FLAGS="-experimental-spirv-to-dxbc -experimental-spirv-to-metallib"
+        ARCHIVE_PLATFORM_FLAGS="-platform windows -platform macos -platform linux -platform web"
+        ;;
+    *)
+        echo "usage: $0 [--experimental-shader-converters]" >&2
+        exit 2
+        ;;
+esac
+
 function build_app() {
     local APP_NAME="$1"
     local BUILD_DIR="$ROOT_DIR/build/$APP_NAME"
@@ -24,7 +43,8 @@ function build_app() {
         -outdir $CONTENT_DIR/shaders \
         -intdir $BUILD_DIR/shaderbuild \
         -tooldir $TOOLS_DIR \
-        -link-validate
+        -link-validate \
+        $SHADER_CONVERTER_FLAGS
 
     # 2. Generate shader ninja build (app shaders)
     $TOOLS_DIR/shader-ninja-gen \
@@ -34,7 +54,8 @@ function build_app() {
         -outdir $CONTENT_DIR/shaders \
         -intdir $BUILD_DIR/shaderbuild \
         -tooldir $TOOLS_DIR \
-        -link-validate
+        -link-validate \
+        $SHADER_CONVERTER_FLAGS
 
     # 3. Generate copy ninja build (engine fonts)
     $TOOLS_DIR/copy-ninja-gen \
@@ -88,6 +109,7 @@ function build_app() {
         -intdir $BUILD_DIR/archivebuild \
         -tooldir $TOOLS_DIR \
         -settings $ROOT_DIR/assets/archive/archive_settings.toml \
+        $ARCHIVE_PLATFORM_FLAGS \
         $ROOT_DIR/assets/archive/archive_game_controller_db.toml \
         $BUILD_DIR/archive/build/archive_shaders_pomdog.toml \
         $BUILD_DIR/archive/build/archive_shaders_$APP_NAME.toml \
