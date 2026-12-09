@@ -59,8 +59,8 @@ The tool `shader-ninja-gen` reads `shaderbuild.toml` and generates a [Ninja](htt
 | Vulkan | SPIR-V | `slangc` (native output) |
 | OpenGL Desktop | GLSL 4.10 | `spirv-cross` |
 | WebGL / Emscripten | GLSL ES 3.00 | `spirv-cross` |
-| Metal | Metal library (`.metallib`) | `spirv-cross` → MSL 2.1 → `xcrun metal` and `xcrun metallib` |
-| Direct3D 11 | DXBC | `spirv-cross` → HLSL SM4.0 → `fxc.exe` |
+| Metal | Metal library (`.metallib`) | `spirv-cross` → MSL 2.1 → `xcrun metal` and `xcrun metallib`, or `spirv-to-metallib` ([experimental](#experimental-spir-v-to-metal-libraries)) |
+| Direct3D 11 | DXBC | `spirv-cross` → HLSL SM4.0 → `fxc.exe`, or `spirv-to-dxbc` ([experimental](#experimental-spir-v-to-dxbc)) |
 | Direct3D 12 | DXIL | `spirv-cross` → HLSL SM6.0 → `dxc.exe` |
 
 The spirv-cross flags used for each target:
@@ -95,7 +95,19 @@ the other operand when one is NaN, as HLSL defines them. Without
 MSL, which costs instructions in every shader that compares values. The
 pipeline passes `--relax-nan-checks` so that these calls become the plain
 functions of each target, and comparisons skip their NaN checks too. A shader
-whose result depends on how NaN compares must check `isnan()` itself.
+whose result depends on how NaN compares must check `isnan()` itself. The
+experimental converters also support `isnan()` and `isinf()`. On Metal, a
+check is reliable only for a value that the shader reads, such as a varying,
+a uniform, or a texel, because Metal compiles shaders with fast math (see
+[Experimental SPIR-V to Metal Libraries](#experimental-spir-v-to-metal-libraries)).
+
+## Platform Compilers and the Host OS
+
+Two backends need the shader compiler of their platform. On Windows, `fxc.exe` compiles HLSL to the DXBC of the Direct3D 11 backend. On macOS, the Metal compiler of Xcode compiles MSL to Metal libraries (see [Building Metal Libraries on macOS](#building-metal-libraries-on-macos)). The other tools of the pipeline run on Windows, macOS, and Linux, so an asset build on any of them builds the Linux and web archives. Windows and Linux cannot build Metal libraries, and macOS and Linux cannot build DXBC, so only Windows builds the Windows archive, and only macOS builds the macOS archive.
+
+Pomdog does not use them, but other toolchains could lift some of these limits. Apple provides Metal developer tools for Windows, with the same `metal` and `metallib` commands as Xcode, but none for Linux. fxc and its `d3dcompiler_47.dll` run only on Windows, although Wine might run them on Linux and macOS. DXC (`dxcompiler.dll`) also runs on Linux and macOS, but it compiles HLSL only to DXIL for Shader Model 6.0 and later. The Direct3D 12 backend uses DXIL, which no archive ships, while the Direct3D 11 backend loads DXBC.
+
+Pomdog tries another approach: Go packages that convert SPIR-V directly to DXBC and to Metal libraries, without the platform compilers. Shader compilation is what ties an asset build to its host today: the Windows archive needs a Windows machine, and the macOS archive needs a Mac. If the converters mature, a build machine running Windows, macOS, or Linux builds every archive, as `assetbuild.sh --experimental-shader-converters` already tries. They are experimental and not production-ready. They support only the subset of SPIR-V that the engine and example shaders use, and for now they are closer to toys than to replacements for the platform compilers. They were written from public documentation, such as the LLVM documentation of the bitcode and DXContainer formats and the DirectX headers of Microsoft, and by compiling shaders written for Pomdog, such as the shaders of the engine and the examples, with fxc and the Metal toolchain and comparing the shader binaries and the results of draws with those of the converters. They have been tested only within the use cases of Pomdog. See [Experimental SPIR-V to Metal Libraries](#experimental-spir-v-to-metal-libraries) and [Experimental SPIR-V to DXBC](#experimental-spir-v-to-dxbc).
 
 ## Metal Libraries
 
@@ -103,7 +115,7 @@ The Metal backend loads only precompiled Metal libraries (`.metallib`) and does 
 
 ### Building Metal Libraries on macOS
 
-The pipeline compiles each MSL file with `xcrun metal -std=macos-metal2.1 -mmacosx-version-min=13.0`. The flags match the MSL version that spirv-cross emits and the minimum macOS version of the engine. The pipeline runs the Metal compiler through `xcrun`, which comes with Xcode, so only an asset build on macOS produces `.metallib` files and the macOS archive, as only an asset build on Windows produces DXBC and DXIL.
+The pipeline compiles each MSL file with `xcrun metal -std=macos-metal2.1 -mmacosx-version-min=13.0`. The flags match the MSL version that spirv-cross emits and the minimum macOS version of the engine. `xcrun` runs the Metal compiler that comes with Xcode, so these steps run only on macOS (see [Platform Compilers and the Host OS](#platform-compilers-and-the-host-os)).
 
 ### Resource Slots and `--msl-decoration-binding`
 
@@ -114,6 +126,28 @@ The engine sets buffers, textures, and samplers by slot (`setConstantBuffer(i)`,
 The OpenGL and WebGL backends need shader reflection data to bind slots. The GLSL that the pipeline emits (GLSL 4.10 without the 420pack extension, and GLSL ES 3.00) cannot declare binding numbers, so the pipeline writes a FlatBuffers `.reflect` file for each shader offline, and the backend loads it with the GLSL at runtime to map each uniform block and texture name to its slot (see [Shader Reflection](#shader-reflection)). The Metal backend needs no reflection data, because the MSL source already holds the slots, so it loads only the `.metallib`.
 
 A Metal library can hold several functions, so a Metal application usually names the entry point function when it creates a shader (`newFunctionWithName:`). The Metal backend of Pomdog instead assumes that each `.metallib` holds exactly one function, takes that function without its name, and returns an error if the library holds any other number of functions. The caller of `loadShaderAutomagically()` therefore passes no entry point, as with the other backends. If it passed one, only the Metal backend would use it, so a wrong name would go unnoticed until the shader loaded on Metal. To guarantee the assumption, the asset build checks the number of entry points offline (see [Entry Point Validation](#entry-point-validation)).
+
+### Experimental SPIR-V to Metal Libraries
+
+The `tools/pkg/metallib` Go package translates the SPIR-V used by the engine and example shader recipes to Apple AIR and writes a one-function Metal library without Xcode, so an asset build on any OS can produce the macOS archive. The asset build uses the Metal toolchain unless `assetbuild.sh --experimental-shader-converters` opts in to this converter and the [DXBC converter](#experimental-spir-v-to-dxbc). [Supported subset, usage, and verification](../tools/cmd/spirv-to-metallib/README.md).
+
+The format follows the macOS executable libraries produced by that pipeline. The 88-byte `MTLB` header locates the function list, public metadata, private metadata, and AIR payload. The function record contains the name, stage, section-relative offsets, AIR and MSL versions, and the size and SHA-256 of the entire AIR payload, including its LLVM wrapper and padding. The vertex public metadata records the declared attribute slots and types in `VATT` and `VATY`. The Metal compiler is built on LLVM. AIR is LLVM IR, which a Metal library stores as bitcode, so the converter writes AIR in the [bitcode format](https://llvm.org/docs/BitCodeFormat.html) that LLVM documents, and the converted bitcode was checked by reading it with LLVM tools.
+
+AIR carries the Metal shader calling convention. Vertex attributes keep their SPIR-V locations, and vertex outputs and fragment inputs use `user(locnN)` for location `N`. The converter uses SPIR-V member offsets and strides for uniform loads, including row-major matrices. Uniform buffer reflection uses Metal's natural or packed vector layout as required by the member offsets and array strides. Each combined image sampler becomes a Metal texture and a sampler at the same SPIR-V binding index. A collision within a Metal resource namespace is an error even if the SPIR-V descriptors belong to different sets.
+
+The Metal compiler enables fast math by default, so the Xcode-built libraries mark every floating-point operation with fast-math flags, and the GPU compiler of the Metal runtime simplifies and contracts them. The converter sets the same flags, so the GPU compiler optimizes both libraries alike and most shaders produce identical results. Without the flags, divisions stay exact and cancellations stay unsimplified, and ill-conditioned inputs such as a `tan` near its pole magnify the difference. The flags also let the GPU compiler assume that floating-point operations read and produce no NaN or infinity, so neither library defines the results of a shader that depends on them. The converter supports only shaders that do not. Like the Metal compiler, it compiles `isnan()` and `isinf()` to comparisons of the bits as integers, which carry no fast-math flags.
+
+The profile targets macOS 13 with AIR 2.5 and MSL 2.1 metadata. The verifier loads the produced bytes through `newLibraryWithData:error:` and compares the draws of every shader with those of the Xcode-built library. [Apple Metal shader libraries](https://developer.apple.com/documentation/metal/shader-libraries).
+
+## Experimental SPIR-V to DXBC
+
+The `tools/pkg/dxbc` Go package converts the SPIR-V of the shader recipes to Shader Model 4.0 DXBC without fxc, so an asset build on any OS can produce the Windows archive. The asset build uses fxc unless `assetbuild.sh --experimental-shader-converters` opts in to this converter and the [Metal library converter](#experimental-spir-v-to-metal-libraries). [Supported subset, usage, and verification](../tools/cmd/spirv-to-dxbc/README.md).
+
+The converter reproduces the input and output signatures that fxc compiles from the HLSL of spirv-cross. The Direct3D 11 backend gives vertex inputs `TEXCOORD<N>` semantics, and Direct3D 11 requires the inputs of a pixel shader to occupy the registers of the matching vertex shader outputs. fxc packs varyings into registers in declaration order, and spirv-cross declares user varyings by location before built-ins. The converter follows both orders, so its shaders keep the registers of the fxc shaders.
+
+The container follows the [DXContainer format](https://llvm.org/docs/DirectX/DXContainer.html) that LLVM documents, and the instructions in it follow the Shader Model 4 token format of `D3D12TokenizedProgramFormat.hpp`, which Microsoft publishes in [DirectX-Headers](https://github.com/microsoft/DirectX-Headers). Direct3D rejects a DXBC container whose checksum is wrong. The checksum is MD5 over the container after the checksum field, with the final block padded as fxc does instead of as standard MD5 does. The converter expands `GLSL.std.450` instructions such as `Atan`, `Exp`, and `Log` with the instruction sequences and constants of fxc, so both shaders compute the same results. Like fxc, it folds constants, selects the results of small branches with `movc`, contracts multiplies and adds into `mad`, and combines independent scalar operations into vector instructions, so it emits about 9% fewer instructions than fxc. It also adds the constants of two adds in a row, multiplies by the constant factor of a product last, and collects like terms, as fxc does: texture filtering quantizes the position between texels, so a coordinate that rounds one bit differently can change a filtered sample by far more than one bit. It omits the `RDEF` reflection chunk, which the engine does not read.
+
+Both converters read SPIR-V through the `tools/pkg/spirv` Go package, which parses a module into types, constants, variables, and blocks, and rejects any capability, type, or declaration outside the subset that both converters support. Each converter then rejects the remaining features that its target lacks.
 
 ## Entry Point Validation
 
