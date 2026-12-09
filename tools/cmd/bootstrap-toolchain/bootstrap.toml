@@ -75,6 +75,8 @@ tools = [
     "spirv-rename-blocks",
     "spirv-shader-reflect",
     "spirv-strip-debug",
+    "spirv-to-dxbc",
+    "spirv-to-metallib",
     "subninja-gen",
     "vox-to-voxelmodel",
     "voxelmodel-to-mesh3d-source",
