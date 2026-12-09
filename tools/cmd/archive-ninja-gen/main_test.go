@@ -297,3 +297,67 @@ paths = ["fonts/*.ttf"]
 func escapeTestPath(path string) string {
 	return strings.ReplaceAll(filepath.ToSlash(path), ":", "$:")
 }
+
+func TestHostPlatforms(t *testing.T) {
+	tests := []struct {
+		goos string
+		want []string
+	}{
+		{"windows", []string{"windows", "linux", "web"}},
+		{"darwin", []string{"macos", "linux", "web"}},
+		{"linux", []string{"linux", "web"}},
+		{"freebsd", []string{"web"}},
+	}
+	for _, tt := range tests {
+		if got := hostPlatforms(tt.goos); !slices.Equal(got, tt.want) {
+			t.Errorf("hostPlatforms(%q) = %v, want %v", tt.goos, got, tt.want)
+		}
+	}
+}
+
+const testAllPlatformsSettings = `[[strategy]]
+target_platforms = ["windows", "macos", "linux", "web"]
+compression = "none"
+`
+
+func TestRunPlatforms(t *testing.T) {
+	env := newTestEnv(t, testAllPlatformsSettings, testRecipe)
+	env.Platforms = stringSlice{"macos", "web"}
+	content := filepath.ToSlash(readNinjaBuild(t, env))
+
+	for _, platform := range []string{"macos", "web"} {
+		build := findBuild(t, content, "shipping/"+platform+"/content.idx")
+		if !strings.Contains(build, "platform = "+platform+"\n") {
+			t.Errorf("the %s archive does not pass its platform:\n%s", platform, build)
+		}
+	}
+	for _, platform := range []string{"windows", "linux"} {
+		if strings.Contains(content, "shipping/"+platform+"/") {
+			t.Errorf("the build packs the %s archive:\n%s", platform, content)
+		}
+	}
+}
+
+func TestRunInvalidPlatforms(t *testing.T) {
+	tests := []struct {
+		name      string
+		platforms stringSlice
+		want      string
+	}{
+		{"unknown", stringSlice{"web", "win32"}, `unknown platform "win32"`},
+		{"repeated", stringSlice{"web", "linux", "web"}, "-platform web is given more than once"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := newTestEnv(t, testAllPlatformsSettings, testRecipe)
+			env.Platforms = tt.platforms
+			err := run(env)
+			if err == nil {
+				t.Fatal("run() succeeded, want an error")
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("run() error %q does not contain %q", err, tt.want)
+			}
+		})
+	}
+}

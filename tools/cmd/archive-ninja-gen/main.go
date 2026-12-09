@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,8 +24,18 @@ type Env struct {
 	OutDir       string
 	IntDir       string
 	ToolDir      string
-	SettingsFile string   // archive settings passed to archive-content
-	Recipes      []string // positional args: archive*.toml files
+	SettingsFile string      // archive settings passed to archive-content
+	Platforms    stringSlice // platforms to pack, or none for those of the host
+	Recipes      []string    // positional args: archive*.toml files
+}
+
+// stringSlice implements flag.Value for repeated string flags.
+type stringSlice []string
+
+func (s *stringSlice) String() string { return strings.Join(*s, ", ") }
+func (s *stringSlice) Set(v string) error {
+	*s = append(*s, v)
+	return nil
 }
 
 func main() {
@@ -35,6 +46,7 @@ func main() {
 	flag.StringVar(&env.IntDir, "intdir", "", "intermediate directory")
 	flag.StringVar(&env.ToolDir, "tooldir", "", "tool directory")
 	flag.StringVar(&env.SettingsFile, "settings", "", "archive settings file (*.toml)")
+	flag.Var(&env.Platforms, "platform", "target platform of an archive: windows, macos, linux, or web (repeatable; defaults to the platforms whose shaders the host OS builds)")
 	flag.Parse()
 
 	env.Recipes = flag.Args()
@@ -95,6 +107,21 @@ func zstdLevelFlags(level int) string {
 	return fmt.Sprintf("-%d", level)
 }
 
+// hostPlatforms returns the platforms whose shaders the host goos builds with
+// the platform compilers: fxc builds DXBC only on Windows, and the Metal
+// toolchain builds Metal libraries only on macOS.
+func hostPlatforms(goos string) []string {
+	switch goos {
+	case "windows":
+		return []string{archives.PlatformWindows, archives.PlatformLinux, archives.PlatformWeb}
+	case "darwin":
+		return []string{archives.PlatformMacOS, archives.PlatformLinux, archives.PlatformWeb}
+	case "linux":
+		return []string{archives.PlatformLinux, archives.PlatformWeb}
+	}
+	return []string{archives.PlatformWeb}
+}
+
 func run(env *Env) error {
 	if abs, err := filepath.Abs(env.ContentDir); err == nil {
 		env.ContentDir = filepath.Clean(abs)
@@ -136,16 +163,18 @@ func run(env *Env) error {
 		return err
 	}
 
-	platforms := []string{}
-	switch runtime.GOOS {
-	case "windows":
-		platforms = append(platforms, archives.PlatformWindows, archives.PlatformLinux)
-	case "darwin":
-		platforms = append(platforms, archives.PlatformMacOS, archives.PlatformLinux)
-	case "linux":
-		platforms = append(platforms, archives.PlatformLinux)
+	platforms := []string(env.Platforms)
+	if len(platforms) == 0 {
+		platforms = hostPlatforms(runtime.GOOS)
 	}
-	platforms = append(platforms, archives.PlatformWeb)
+	for i, platform := range platforms {
+		if err := archives.ValidatePlatform(platform); err != nil {
+			return fmt.Errorf("-platform: %w", err)
+		}
+		if slices.Contains(platforms[:i], platform) {
+			return fmt.Errorf("-platform %s is given more than once", platform)
+		}
+	}
 
 	plans := make([]*archives.ArchivePlan, 0, len(platforms))
 	usesZstd := false

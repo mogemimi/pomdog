@@ -36,6 +36,9 @@ archive-ninja-gen [options] <recipe.toml> [recipe2.toml ...]
 | `-intdir <path>` | Intermediate directory for debug output, zstd frames, and dictionaries |
 | `-tooldir <path>` | Directory containing the `archive-content`, `zstd`, and `zstd-wrapper` executables |
 | `-settings <path>` | Archive settings file (`.toml`) passed to `archive-content`. **Required**. Every generated archive's platform needs a strategy in it |
+| `-platform <name>` | Target platform of an archive to generate: `windows`, `macos`, `linux`, or `web`. Repeat it for several archives |
+
+Without `-platform`, the tool generates the archives of the platforms whose shaders the host OS builds with the platform compilers: `windows` on Windows, `macos` on macOS, `linux` on Windows, macOS, and Linux, and `web` everywhere. Pass the platforms when the shaders of another platform are built, for example by the `-experimental-spirv-to-dxbc` option of `shader-ninja-gen`, which builds the DXBC shaders without fxc on any host OS.
 
 Positional arguments are paths to `archive*.toml` recipe files.
 
