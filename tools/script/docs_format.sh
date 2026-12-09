@@ -43,6 +43,8 @@ $ROOT_DIR/build/tools/plain-text-format \
     "examples/**/platform/**/*.js" \
     "examples/**/platform/**/*.rc" \
     "tools/cmd/**/*.toml" \
+    "tools/cmd/**/testdata/*.sh" \
+    "tools/pkg/**/testdata/**/*.slang" \
     "tools/script/*.sh"
 
 $ROOT_DIR/build/tools/plain-text-format \
