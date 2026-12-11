@@ -44,10 +44,11 @@ Node.js trusts the servers when it runs the web build of the tests.
 | `--tls-server=<host:port>` | TLS server that echoes as the TCP server does, and after `drop\n` closes the TCP connection without close_notify |
 | `--untrusted-tls-server=<host:port>` | TLS server that echoes with a self-signed certificate |
 | `--p256-ca-tls-server=<host:port>` | TLS server that echoes with a certificate that an intermediate authority with an ECDSA P-256 key signs, which a trust store with `rejectP256CertificateAuthorities` rejects |
+| `--p256-root-tls-server=<host:port>` | TLS server that echoes with a certificate that a root with an ECDSA P-256 key signs, which a trust store with `rejectP256CertificateAuthorities` rejects |
 | `--udp-server=<host:port>` | UDP server that sends each datagram back |
 | `--closed-tcp-server=<host:port>` | Address where nothing listens, so that a TCP connection to it is refused |
-| `--ca-file=<path>` | The roots in PEM format that the HTTPS and TLS servers chain up to, except the untrusted one: an ECDSA P-384 root and an RSA root |
-| `--ca-key-hash=<hex>` | SHA-256 of the SubjectPublicKeyInfo of the ECDSA root, as a `.dkeys` file lists it |
+| `--ca-file=<path>` | The roots in PEM format that the HTTPS and TLS servers chain up to, except the untrusted one: an ECDSA P-384 root, an ECDSA P-256 root, and an RSA root |
+| `--ca-key-hash=<hex>` | SHA-256 of the SubjectPublicKeyInfo of the ECDSA P-384 root, as a `.dkeys` file lists it |
 | `--server-key-hash=<hex>` | SHA-256 of the SubjectPublicKeyInfo of the ECDSA certificate of the HTTPS and TLS servers |
 
 The HTTP and HTTPS servers answer these paths. Each response has an `X-Connection-ID`

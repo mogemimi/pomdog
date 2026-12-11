@@ -91,7 +91,7 @@ makeNumberedLines(std::size_t size)
     return text;
 }
 
-/// Returns the root of the local TLS servers in PEM format, which `--ca-file`
+/// Returns the roots of the local TLS servers in PEM format, which `--ca-file`
 /// names.
 [[nodiscard]] inline std::string
 readTestRootCertificate()
@@ -108,7 +108,7 @@ readTestRootCertificate()
 #endif
 }
 
-/// Returns a trust store that holds the root of the local TLS servers, with the
+/// Returns a trust store that holds the roots of the local TLS servers, with the
 /// other fields of desc.
 [[nodiscard]] inline std::shared_ptr<TrustStore>
 loadTestTrustStore(TrustStoreDesc desc = {})

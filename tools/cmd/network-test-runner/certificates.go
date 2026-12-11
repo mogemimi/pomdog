@@ -40,6 +40,10 @@ type certificates struct {
 	// intermediate. The ECDSA root signs the intermediate.
 	p256CAServer tls.Certificate
 
+	// p256RootServer is the certificate for 127.0.0.1 with an ECDSA key, which
+	// a root with an ECDSA P-256 key signs.
+	p256RootServer tls.Certificate
+
 	// untrusted is a self-signed certificate for 127.0.0.1, which no trust
 	// store of the tests holds.
 	untrusted tls.Certificate
@@ -57,8 +61,9 @@ type certificates struct {
 func newCertificates() (*certificates, error) {
 	// NOTE: A trust store with rejectP256CertificateAuthorities rejects a
 	// certificate authority with an ECDSA P-256 key, as Chrome does for public
-	// roots from March 15, 2027, so the root has a P-384 key that the tests
-	// trust with or without it.
+	// roots from March 15, 2027, so the ECDSA root has a P-384 key that the
+	// tests trust with or without it. Another root has a P-256 key, so that
+	// the tests cover a rejected root besides a rejected intermediate.
 	caKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate the CA key: %w", err)
@@ -83,6 +88,14 @@ func newCertificates() (*certificates, error) {
 	if err != nil {
 		return nil, err
 	}
+	p256RootKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate the P-256 root key: %w", err)
+	}
+	p256Root, err := newCA("Pomdog Network Test P-256 Root CA", p256RootKey, nil, nil)
+	if err != nil {
+		return nil, err
+	}
 
 	server, err := newServerCertificate("Pomdog Network Test Server", ca, caKey)
 	if err != nil {
@@ -97,6 +110,10 @@ func newCertificates() (*certificates, error) {
 		return nil, err
 	}
 	p256CAServer.Certificate = append(p256CAServer.Certificate, p256CA.Raw)
+	p256RootServer, err := newServerCertificate("Pomdog Network Test P-256 Root Server", p256Root, p256RootKey)
+	if err != nil {
+		return nil, err
+	}
 	untrusted, err := newServerCertificate("Pomdog Network Test Untrusted Server", nil, nil)
 	if err != nil {
 		return nil, err
@@ -108,15 +125,17 @@ func newCertificates() (*certificates, error) {
 
 	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw})
 	caPEM = append(caPEM, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rsaCA.Raw})...)
+	caPEM = append(caPEM, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: p256Root.Raw})...)
 
 	return &certificates{
-		caPEM:         caPEM,
-		server:        server,
-		rsaServer:     rsaServer,
-		p256CAServer:  p256CAServer,
-		untrusted:     untrusted,
-		caKeyHash:     keyHash(ca),
-		serverKeyHash: keyHash(serverCert),
+		caPEM:          caPEM,
+		server:         server,
+		rsaServer:      rsaServer,
+		p256CAServer:   p256CAServer,
+		p256RootServer: p256RootServer,
+		untrusted:      untrusted,
+		caKeyHash:      keyHash(ca),
+		serverKeyHash:  keyHash(serverCert),
 	}, nil
 }
 

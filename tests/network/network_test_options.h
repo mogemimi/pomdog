@@ -11,7 +11,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_TESTING_HEADERS_END
 // NOTE: tools/cmd/network-test-runner starts the local servers and passes their
 // addresses on the command line. Its README describes how each server answers.
 // The TLS servers have certificates for the IP address 127.0.0.1, and all of
-// them except the untrusted one chain up to the root in `getCAFile()`.
+// them except the untrusted one chain up to a root in `getCAFile()`.
 
 namespace pomdog::testing {
 
@@ -53,10 +53,16 @@ getUntrustedTLSServerAddress() noexcept;
 
 /// Returns the address of the local TLS server that echoes each line with a
 /// certificate that an intermediate authority with an ECDSA P-256 key signs,
-/// which `--p256-ca-tls-server` named. The root in `getCAFile()` signs the
-/// intermediate.
+/// which `--p256-ca-tls-server` named. The ECDSA P-384 root in `getCAFile()`
+/// signs the intermediate.
 [[nodiscard]] std::string_view
 getP256CATLSServerAddress() noexcept;
+
+/// Returns the address of the local TLS server that echoes each line with a
+/// certificate that the root with an ECDSA P-256 key in `getCAFile()` signs,
+/// which `--p256-root-tls-server` named.
+[[nodiscard]] std::string_view
+getP256RootTLSServerAddress() noexcept;
 
 /// Returns the address of the local UDP server that echoes each datagram,
 /// which `--udp-server` named.
@@ -68,13 +74,13 @@ getUDPServerAddress() noexcept;
 [[nodiscard]] std::string_view
 getClosedTCPServerAddress() noexcept;
 
-/// Returns the path of the root certificate in PEM format, which `--ca-file`
-/// named.
+/// Returns the path of the root certificates in PEM format, which `--ca-file`
+/// named: an ECDSA P-384 root, an ECDSA P-256 root, and an RSA root.
 [[nodiscard]] std::string_view
 getCAFile() noexcept;
 
-/// Returns the SHA-256 hash of the SubjectPublicKeyInfo of the root in
-/// `--ca-file`, in hexadecimal, which `--ca-key-hash` named.
+/// Returns the SHA-256 hash of the SubjectPublicKeyInfo of the ECDSA P-384 root
+/// in `--ca-file`, in hexadecimal, which `--ca-key-hash` named.
 [[nodiscard]] std::string_view
 getCAKeyHash() noexcept;
 

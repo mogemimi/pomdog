@@ -337,11 +337,19 @@ void TLSStreamMbedTLS::handshake()
     }
 
     if (ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) {
+        const auto flags = mbedtls_ssl_get_verify_result(&ssl_);
         if (!chainRejection_.empty()) {
-            disconnect(errors::make(std::string{chainRejection_}));
+            // NOTE: Only verifyCertificate() sets MBEDTLS_X509_BADCERT_OTHER,
+            // so the other flags are what Mbed TLS found, such as an unknown
+            // root or another host name. Report them too, so that fixing the
+            // rejected certificate alone does not look like enough.
+            auto message = chainRejection_;
+            if (const auto otherFlags = flags & ~static_cast<u32>(MBEDTLS_X509_BADCERT_OTHER); otherFlags != 0) {
+                message += "; the server certificate also failed verification: " + verifyResultToString(otherFlags);
+            }
+            disconnect(errors::make(std::move(message)));
             return;
         }
-        const auto flags = mbedtls_ssl_get_verify_result(&ssl_);
         disconnect(errors::make("the server certificate failed verification: " + verifyResultToString(flags)));
         return;
     }

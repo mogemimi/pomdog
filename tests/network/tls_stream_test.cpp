@@ -28,6 +28,7 @@ using namespace pomdog;
 using namespace pomdog::network;
 using pomdog::testing::getCAKeyHash;
 using pomdog::testing::getP256CATLSServerAddress;
+using pomdog::testing::getP256RootTLSServerAddress;
 using pomdog::testing::getRSAHTTPSServerAddress;
 using pomdog::testing::getServerKeyHash;
 using pomdog::testing::getTLS12HTTPSServerAddress;
@@ -206,6 +207,44 @@ TEST_CASE("TLS stream rejects an intermediate authority with an ECDSA P-256 key 
     REQUIRE(err != nullptr);
     REQUIRE_MESSAGE(err->toString().find("certificate authority with an ECDSA P-256 key") != std::string::npos, describe(err));
     REQUIRE_MESSAGE(err->toString().find("P-256 Intermediate CA") != std::string::npos, describe(err));
+}
+
+TEST_CASE("TLS stream rejects a root with an ECDSA P-256 key when the store rejects P-256 authorities")
+{
+    // NOTE: createTrustStore() accepts the P-256 root, and Mbed TLS passes the
+    // root, which it trusts, to the callback at the top of the chain.
+    auto stream = connectToLocalServer(getP256RootTLSServerAddress(), {.rejectP256CertificateAuthorities = true});
+
+    const auto err = waitForDisconnected(*stream);
+    REQUIRE(err != nullptr);
+    REQUIRE_MESSAGE(err->toString().find("certificate authority with an ECDSA P-256 key") != std::string::npos, describe(err));
+    REQUIRE_MESSAGE(err->toString().find("P-256 Root CA") != std::string::npos, describe(err));
+    REQUIRE_MESSAGE(err->toString().find("also failed verification") == std::string::npos, describe(err));
+}
+
+TEST_CASE("TLS stream accepts a root with an ECDSA P-256 key when the store does not reject P-256 authorities")
+{
+    auto stream = connectToLocalServer(getP256RootTLSServerAddress());
+    waitForConnected(*stream);
+
+    REQUIRE(stream->write(asBytes("hello\n")).has_value());
+    REQUIRE(receiveText(*stream, 6) == "hello\n");
+    stream->close();
+}
+
+TEST_CASE("TLS stream reports the other verification failures of a chain that it rejects for an ECDSA P-256 key")
+{
+    // NOTE: The certificate names 127.0.0.1, which "localhost" does not match,
+    // so the error tells both reasons.
+    const auto address = getP256CATLSServerAddress();
+    const auto port = address.substr(address.rfind(':') + 1);
+    auto stream = connectToLocalServer("localhost:" + std::string{port}, {.rejectP256CertificateAuthorities = true});
+
+    const auto err = waitForDisconnected(*stream);
+    REQUIRE(err != nullptr);
+    REQUIRE_MESSAGE(err->toString().find("certificate authority with an ECDSA P-256 key") != std::string::npos, describe(err));
+    REQUIRE_MESSAGE(err->toString().find("also failed verification") != std::string::npos, describe(err));
+    REQUIRE_MESSAGE(err->toString().find("Common Name") != std::string::npos, describe(err));
 }
 
 TEST_CASE("TLS stream accepts an intermediate authority with an ECDSA P-256 key when the store does not reject them")

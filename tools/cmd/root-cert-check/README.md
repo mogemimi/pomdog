@@ -69,7 +69,7 @@ curl -o ./build/cacert.pem https://curl.se/ca/cacert.pem
 When every root passes, the tool prints only the summary:
 
 ```
-checked 20 roots against 118 Mozilla roots: 0 errors, 0 warnings
+checked 19 roots against 118 Mozilla roots: 0 errors, 0 warnings
 ```
 
 Each problem names the line of its block and the subject of the root:
