@@ -35,6 +35,11 @@ type certificates struct {
 	// root signs.
 	rsaServer tls.Certificate
 
+	// p256CAServer is the certificate for 127.0.0.1 with an ECDSA key, which an
+	// intermediate authority with an ECDSA P-256 key signs, with that
+	// intermediate. The ECDSA root signs the intermediate.
+	p256CAServer tls.Certificate
+
 	// untrusted is a self-signed certificate for 127.0.0.1, which no trust
 	// store of the tests holds.
 	untrusted tls.Certificate
@@ -50,11 +55,15 @@ type certificates struct {
 // The server certificates name only the IP address 127.0.0.1, so a client that
 // connects to "localhost" sees a name that does not match.
 func newCertificates() (*certificates, error) {
-	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	// NOTE: A trust store with rejectP256CertificateAuthorities rejects a
+	// certificate authority with an ECDSA P-256 key, as Chrome does for public
+	// roots from March 15, 2027, so the root has a P-384 key that the tests
+	// trust with or without it.
+	caKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate the CA key: %w", err)
 	}
-	ca, err := newCA("Pomdog Network Test CA", caKey)
+	ca, err := newCA("Pomdog Network Test CA", caKey, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +71,15 @@ func newCertificates() (*certificates, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate the RSA CA key: %w", err)
 	}
-	rsaCA, err := newCA("Pomdog Network Test RSA CA", rsaCAKey)
+	rsaCA, err := newCA("Pomdog Network Test RSA CA", rsaCAKey, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	p256CAKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate the P-256 CA key: %w", err)
+	}
+	p256CA, err := newCA("Pomdog Network Test P-256 Intermediate CA", p256CAKey, ca, caKey)
 	if err != nil {
 		return nil, err
 	}
@@ -75,6 +92,11 @@ func newCertificates() (*certificates, error) {
 	if err != nil {
 		return nil, err
 	}
+	p256CAServer, err := newServerCertificate("Pomdog Network Test P-256 CA Server", p256CA, p256CAKey)
+	if err != nil {
+		return nil, err
+	}
+	p256CAServer.Certificate = append(p256CAServer.Certificate, p256CA.Raw)
 	untrusted, err := newServerCertificate("Pomdog Network Test Untrusted Server", nil, nil)
 	if err != nil {
 		return nil, err
@@ -91,14 +113,16 @@ func newCertificates() (*certificates, error) {
 		caPEM:         caPEM,
 		server:        server,
 		rsaServer:     rsaServer,
+		p256CAServer:  p256CAServer,
 		untrusted:     untrusted,
 		caKeyHash:     keyHash(ca),
 		serverKeyHash: keyHash(serverCert),
 	}, nil
 }
 
-// newCA returns a self-signed root certificate for key.
-func newCA(commonName string, key crypto.Signer) (*x509.Certificate, error) {
+// newCA returns a certificate authority for key that parent signs with
+// parentKey, or a self-signed root when parent is nil.
+func newCA(commonName string, key crypto.Signer, parent *x509.Certificate, parentKey crypto.Signer) (*x509.Certificate, error) {
 	template, err := newTemplate(commonName)
 	if err != nil {
 		return nil, err
@@ -107,7 +131,11 @@ func newCA(commonName string, key crypto.Signer) (*x509.Certificate, error) {
 	template.BasicConstraintsValid = true
 	template.IsCA = true
 
-	der, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
+	if parent == nil {
+		parent = template
+		parentKey = key
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, parent, key.Public(), parentKey)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create the certificate of %q: %w", commonName, err)
 	}

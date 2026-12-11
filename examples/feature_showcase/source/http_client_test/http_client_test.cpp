@@ -113,6 +113,7 @@ HTTPClientTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
     auto trustStore = network::createTrustStore({
         .rootCertificatesPEM = pem,
         .distrustedKeys = keys,
+        .rejectP256CertificateAuthorities = true,
     });
     if (!trustStore) {
         return errors::wrap(std::move(trustStore.error()), "failed to create trust store");

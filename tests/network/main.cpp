@@ -30,6 +30,7 @@ std::string_view rsaHTTPSServerAddress;
 std::string_view tcpServerAddress;
 std::string_view tlsServerAddress;
 std::string_view untrustedTLSServerAddress;
+std::string_view p256CATLSServerAddress;
 std::string_view udpServerAddress;
 std::string_view closedTCPServerAddress;
 std::string_view caFile;
@@ -82,6 +83,11 @@ std::string_view getUntrustedTLSServerAddress() noexcept
     return untrustedTLSServerAddress;
 }
 
+std::string_view getP256CATLSServerAddress() noexcept
+{
+    return p256CATLSServerAddress;
+}
+
 std::string_view getUDPServerAddress() noexcept
 {
     return udpServerAddress;
@@ -115,7 +121,7 @@ int main(int argc, char** argv)
 
     constexpr std::string_view address = "<host:port>";
     constexpr std::string_view hash = "<hex>";
-    const std::array<ServerOption, 12> serverOptions = {{
+    const std::array<ServerOption, 13> serverOptions = {{
         {.name = "--http-server", .placeholder = address, .value = &pomdog::testing::httpServerAddress},
         {.name = "--https-server", .placeholder = address, .value = &pomdog::testing::httpsServerAddress},
         {.name = "--tls12-https-server", .placeholder = address, .value = &pomdog::testing::tls12HTTPSServerAddress},
@@ -123,6 +129,7 @@ int main(int argc, char** argv)
         {.name = "--tcp-server", .placeholder = address, .value = &pomdog::testing::tcpServerAddress},
         {.name = "--tls-server", .placeholder = address, .value = &pomdog::testing::tlsServerAddress},
         {.name = "--untrusted-tls-server", .placeholder = address, .value = &pomdog::testing::untrustedTLSServerAddress},
+        {.name = "--p256-ca-tls-server", .placeholder = address, .value = &pomdog::testing::p256CATLSServerAddress},
         {.name = "--udp-server", .placeholder = address, .value = &pomdog::testing::udpServerAddress},
         {.name = "--closed-tcp-server", .placeholder = address, .value = &pomdog::testing::closedTCPServerAddress},
         {.name = "--ca-file", .placeholder = "<path>", .value = &pomdog::testing::caFile},

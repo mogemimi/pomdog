@@ -35,7 +35,8 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 namespace pomdog::network::detail {
 
 /// TrustStoreMbedTLS holds root certificates as an Mbed TLS certificate chain,
-/// and the sorted SHA-256 hashes of the distrusted public keys.
+/// the sorted SHA-256 hashes of the distrusted public keys, and whether it
+/// rejects certificate authorities with ECDSA P-256 keys.
 class TrustStoreMbedTLS final : public TrustStore {
 public:
     TrustStoreMbedTLS() noexcept;
@@ -52,18 +53,20 @@ public:
     [[nodiscard]] ::mbedtls_x509_crt*
     getCertificates() noexcept;
 
-    /// Returns true if the store distrusts any key.
-    [[nodiscard]] bool
-    hasDistrustedKeys() const noexcept;
-
     /// Returns true if the public key of certificate is distrusted, or if its
     /// hash cannot be computed.
     [[nodiscard]] bool
     isDistrusted(const ::mbedtls_x509_crt& certificate) const;
 
+    /// Returns true if the store rejects a certificate authority with an ECDSA
+    /// P-256 key, as `TrustStoreDesc::rejectP256CertificateAuthorities` asks.
+    [[nodiscard]] bool
+    rejectsP256CertificateAuthorities() const noexcept;
+
 private:
     ::mbedtls_x509_crt certificates_;
     std::vector<SHA256Hash> distrustedKeys_;
+    bool rejectP256CertificateAuthorities_ = false;
 };
 
 /// Returns the subject of certificate, such as "C=US, O=Example, CN=Example CA".

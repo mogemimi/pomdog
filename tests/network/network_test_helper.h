@@ -108,16 +108,14 @@ readTestRootCertificate()
 #endif
 }
 
-/// Returns a trust store that holds the root of the local TLS servers, and
-/// distrustedKeys, a `.dkeys` file or empty.
+/// Returns a trust store that holds the root of the local TLS servers, with the
+/// other fields of desc.
 [[nodiscard]] inline std::shared_ptr<TrustStore>
-loadTestTrustStore(std::span<const u8> distrustedKeys = {})
+loadTestTrustStore(TrustStoreDesc desc = {})
 {
     const auto pem = readTestRootCertificate();
 
-    TrustStoreDesc desc;
     desc.rootCertificatesPEM = asBytes(pem);
-    desc.distrustedKeys = distrustedKeys;
     auto store = createTrustStore(desc);
     if (!store) {
         FAIL("failed to create the trust store: " << describe(store.error()));

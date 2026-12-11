@@ -35,6 +35,7 @@ type servers struct {
 	tcpListener          net.Listener
 	tlsListener          net.Listener
 	untrustedTLSListener net.Listener
+	p256CATLSListener    net.Listener
 	udpConn              net.PacketConn
 
 	// closedTCPAddress is an address of 127.0.0.1 where nothing listens, so
@@ -45,7 +46,8 @@ type servers struct {
 	caDir string
 
 	// caFile holds the roots that the TLS servers chain up to, except the
-	// untrusted one.
+	// untrusted one. The P-256 CA server chains up to the ECDSA root through
+	// an intermediate authority with an ECDSA P-256 key.
 	caFile string
 
 	// caKeyHash and serverKeyHash are the key hashes of the ECDSA root and of
@@ -86,6 +88,7 @@ func (s *servers) start(certs *certificates) error {
 	serverTLS := &tls.Config{Certificates: []tls.Certificate{certs.server}}
 	untrustedTLS := &tls.Config{Certificates: []tls.Certificate{certs.untrusted}}
 	rsaTLS := &tls.Config{Certificates: []tls.Certificate{certs.rsaServer}}
+	p256CATLS := &tls.Config{Certificates: []tls.Certificate{certs.p256CAServer}}
 
 	// NOTE: TLS 1.2 with ChaCha20-Poly1305, so that the tests cover both the
 	// older protocol and the AEAD cipher besides AES-GCM.
@@ -117,6 +120,9 @@ func (s *servers) start(certs *certificates) error {
 	if s.untrustedTLSListener, err = listen(untrustedTLS); err != nil {
 		return fmt.Errorf("failed to listen for untrusted TLS: %w", err)
 	}
+	if s.p256CATLSListener, err = listen(p256CATLS); err != nil {
+		return fmt.Errorf("failed to listen for TLS with a P-256 CA: %w", err)
+	}
 	if s.udpConn, err = net.ListenPacket("udp", "127.0.0.1:0"); err != nil {
 		return fmt.Errorf("failed to listen for UDP: %w", err)
 	}
@@ -135,6 +141,7 @@ func (s *servers) start(certs *certificates) error {
 	go serveLineEcho(s.tcpListener)
 	go serveLineEcho(s.tlsListener)
 	go serveLineEcho(s.untrustedTLSListener)
+	go serveLineEcho(s.p256CATLSListener)
 	go serveUDPEcho(s.udpConn)
 	return nil
 }
@@ -178,6 +185,7 @@ func (s *servers) options() []string {
 		"--tcp-server=" + s.tcpListener.Addr().String(),
 		"--tls-server=" + s.tlsListener.Addr().String(),
 		"--untrusted-tls-server=" + s.untrustedTLSListener.Addr().String(),
+		"--p256-ca-tls-server=" + s.p256CATLSListener.Addr().String(),
 		"--udp-server=" + s.udpConn.LocalAddr().String(),
 		"--closed-tcp-server=" + s.closedTCPAddress,
 		"--ca-file=" + s.caFile,
@@ -203,7 +211,7 @@ func (s *servers) close() {
 			h.listener.Close()
 		}
 	}
-	for _, l := range []net.Listener{s.tcpListener, s.tlsListener, s.untrustedTLSListener} {
+	for _, l := range []net.Listener{s.tcpListener, s.tlsListener, s.untrustedTLSListener, s.p256CATLSListener} {
 		if l != nil {
 			l.Close()
 		}

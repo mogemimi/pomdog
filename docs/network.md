@@ -40,6 +40,7 @@ auto [keys, keysErr] = keysFile->view();
 auto trustStore = network::createTrustStore({
     .rootCertificatesPEM = pem,
     .distrustedKeys = keys,
+    .rejectP256CertificateAuthorities = true,
 });
 httpClient_ = *network::createHTTPClient({.trustStore = std::move(*trustStore)});
 ```
@@ -298,6 +299,15 @@ The application ships its roots:
   compromised, browsers block it, but a game keeps trusting every root in its
   store until it ships a new one. Choose only roots that the browsers trust, and
   remove a root when they stop trusting it.
+- Chrome stops trusting certificate authorities with ECDSA P-256 keys on
+  2027-03-15 in chains that lead to a root of the Chrome Root Store, but keeps
+  trusting them in a private PKI that the user trusts locally (see
+  [Keeping HTTPS Connections Safe in Chrome](https://blog.google/security/keeping-https-connections-safe-in-chrome/)).
+  With `rejectP256CertificateAuthorities`, native platforms reject such a root
+  or intermediate authority already, so that a server works on native platforms
+  only when it also works in Chrome. Set it for public roots, and leave it off
+  for a private authority of the game's own servers; put the two kinds of roots
+  in separate stores. The server's own certificate may keep a P-256 key.
 - `assets/certificates/distrusted_certificates.pem` lists intermediate
   authorities that the browsers block while they still trust the root. The asset
   build turns it into `distrusted_keys.dkeys`, the SHA-256 hashes of their public
@@ -336,8 +346,9 @@ the browsers distrust a certificate authority:
    <https://curl.se/ca/cacert.pem>, into `build/`.
 2. Run [root-cert-check](../tools/cmd/root-cert-check/README.md) on the roots
    file. It fails for a root that Mozilla no longer trusts or holds in another
-   edition, and for a fingerprint comment that does not match its block, and it
-   warns about a root that expires within a year.
+   edition, for a root with an ECDSA P-256 key, and for a fingerprint comment
+   that does not match its block, and it warns about a root that expires within
+   a year.
 3. Remove or replace each root that it reports, and run it again.
 
 The check compares roots only. It cannot see an intermediate authority that a

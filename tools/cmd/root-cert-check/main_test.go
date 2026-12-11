@@ -41,9 +41,11 @@ func newRoot(t *testing.T, name string, key *ecdsa.PrivateKey, serial int64, not
 	return der
 }
 
+// newKey returns an ECDSA P-384 key, since the tool rejects a root with a
+// P-256 key.
 func newKey(t *testing.T) *ecdsa.PrivateKey {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		t.Fatalf("ecdsa.GenerateKey() failed: %v", err)
 	}
@@ -155,6 +157,19 @@ func TestFingerprintCommentMustMatch(t *testing.T) {
 			t.Errorf("errors = %d, output:\n%s", errorCount, out)
 		}
 	})
+}
+
+func TestP256RootFails(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("ecdsa.GenerateKey() failed: %v", err)
+	}
+	root := newRoot(t, "P-256", key, 1, now.AddDate(10, 0, 0))
+
+	errorCount, out := check(t, entry(root, root), bundle(root))
+	if (errorCount != 1) || !strings.Contains(out, "error: CN=P-256: has an ECDSA P-256 key") {
+		t.Errorf("errors = %d, output:\n%s", errorCount, out)
+	}
 }
 
 func TestExpiry(t *testing.T) {

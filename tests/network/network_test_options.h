@@ -51,6 +51,13 @@ getTLSServerAddress() noexcept;
 [[nodiscard]] std::string_view
 getUntrustedTLSServerAddress() noexcept;
 
+/// Returns the address of the local TLS server that echoes each line with a
+/// certificate that an intermediate authority with an ECDSA P-256 key signs,
+/// which `--p256-ca-tls-server` named. The root in `getCAFile()` signs the
+/// intermediate.
+[[nodiscard]] std::string_view
+getP256CATLSServerAddress() noexcept;
+
 /// Returns the address of the local UDP server that echoes each datagram,
 /// which `--udp-server` named.
 [[nodiscard]] std::string_view

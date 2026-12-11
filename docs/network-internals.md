@@ -111,13 +111,22 @@ counts `WSAStartup()` calls and stops at the matching last `WSACleanup()`.
 - `mbedtls_ssl_read()` returns zero when the connection closes without
   close_notify, and the stream reports that as an error, so that a body that
   ends at the close cannot be cut short unnoticed (RFC 8446, section 6.1).
-- With distrusted keys, the stream passes a callback to
-  `mbedtls_ssl_conf_verify()`, which Mbed TLS calls for each certificate of the
-  chain that it built. The callback hashes `pk_raw`, the SubjectPublicKeyInfo as
-  the certificate holds it, which is what distrusted-keys-gen hashes, and sets
-  `MBEDTLS_X509_BADCERT_OTHER` on a match. A hash that cannot be computed counts
-  as a match. `createTrustStore()` rejects a `.dkeys` file whose hashes are not
-  sorted without duplicates, so the lookup is a binary search.
+- The stream passes a callback to `mbedtls_ssl_conf_verify()`, which Mbed TLS
+  calls for each certificate of the chain that it built, from the root to the
+  server's. The callback sets `MBEDTLS_X509_BADCERT_OTHER` for a distrusted key,
+  and, in a store with `rejectP256CertificateAuthorities`, for a certificate
+  authority with an ECDSA P-256 key.
+- With distrusted keys, the callback hashes `pk_raw`, the SubjectPublicKeyInfo
+  as the certificate holds it, which is what distrusted-keys-gen hashes. A hash
+  that cannot be computed counts as a match. `createTrustStore()` rejects a
+  `.dkeys` file whose hashes are not sorted without duplicates, so the lookup is
+  a binary search.
+- A certificate authority is any certificate above the server's, at a depth
+  above zero, including the root. The X.509 profile of Mbed TLS cannot express
+  this rule, since its `allowed_curves` applies to the server's certificate
+  too. Even with the rule, `createTrustStore()` accepts a P-256 root, so that a
+  bundle such as curl's `cacert.pem` still loads, but no chain through it
+  verifies.
 - TLS streams and trust stores call `psa_crypto_init()`, which Mbed TLS 4 needs
   before any cryptography.
 - Mbed TLS ignores SIGPIPE only in `mbedtls_net_connect()` and

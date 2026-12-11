@@ -16,7 +16,6 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_TESTING_HEADERS_BEGIN
 #include <chrono>
 #include <memory>
 #include <ostream>
-#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -28,6 +27,7 @@ POMDOG_MSVC_SUPPRESS_WARNING(4866)
 using namespace pomdog;
 using namespace pomdog::network;
 using pomdog::testing::getCAKeyHash;
+using pomdog::testing::getP256CATLSServerAddress;
 using pomdog::testing::getRSAHTTPSServerAddress;
 using pomdog::testing::getServerKeyHash;
 using pomdog::testing::getTLS12HTTPSServerAddress;
@@ -44,11 +44,11 @@ using pomdog::testing::parseKeyHash;
 namespace {
 
 /// Starts a TLS connection to address that trusts the root of the local
-/// servers, and distrusts distrustedKeys, a `.dkeys` file or empty.
+/// servers, with a store that has the other fields of desc.
 [[nodiscard]] std::shared_ptr<Stream>
-connectToLocalServer(std::string_view address, std::span<const u8> distrustedKeys = {})
+connectToLocalServer(std::string_view address, const TrustStoreDesc& desc = {})
 {
-    auto result = connectTLSStream(address, loadTestTrustStore(distrustedKeys), StreamOptions{});
+    auto result = connectTLSStream(address, loadTestTrustStore(desc), StreamOptions{});
     if (!result) {
         FAIL("failed to start connecting: " << describe(result.error()));
     }
@@ -189,11 +189,47 @@ TEST_CASE("TLS stream rejects a server whose key is distrusted")
 {
     const std::array<KeyHash, 1> hashes = {parseKeyHash(getServerKeyHash())};
     const auto keys = makeDistrustedKeysFile(hashes);
-    auto stream = connectToLocalServer(getTLSServerAddress(), keys);
+    auto stream = connectToLocalServer(getTLSServerAddress(), {.distrustedKeys = keys});
 
     const auto err = waitForDisconnected(*stream);
     REQUIRE(err != nullptr);
     REQUIRE_MESSAGE(err->toString().find("distrusted key") != std::string::npos, describe(err));
+}
+
+TEST_CASE("TLS stream rejects an intermediate authority with an ECDSA P-256 key when the store rejects them")
+{
+    // NOTE: crypto/tls of the runner, and Chrome before 2027-03-15, accept this
+    // chain.
+    auto stream = connectToLocalServer(getP256CATLSServerAddress(), {.rejectP256CertificateAuthorities = true});
+
+    const auto err = waitForDisconnected(*stream);
+    REQUIRE(err != nullptr);
+    REQUIRE_MESSAGE(err->toString().find("certificate authority with an ECDSA P-256 key") != std::string::npos, describe(err));
+    REQUIRE_MESSAGE(err->toString().find("P-256 Intermediate CA") != std::string::npos, describe(err));
+}
+
+TEST_CASE("TLS stream accepts an intermediate authority with an ECDSA P-256 key when the store does not reject them")
+{
+    // NOTE: Chrome keeps trusting a P-256 authority of a private PKI, such as
+    // the local root, after 2027-03-15.
+    auto stream = connectToLocalServer(getP256CATLSServerAddress());
+    waitForConnected(*stream);
+
+    REQUIRE(stream->write(asBytes("hello\n")).has_value());
+    REQUIRE(receiveText(*stream, 6) == "hello\n");
+    stream->close();
+}
+
+TEST_CASE("TLS stream accepts a server certificate with an ECDSA P-256 key when the store rejects P-256 authorities")
+{
+    // NOTE: The server's certificate has a P-256 key, and the root that signs
+    // it has a P-384 key.
+    auto stream = connectToLocalServer(getTLSServerAddress(), {.rejectP256CertificateAuthorities = true});
+    waitForConnected(*stream);
+
+    REQUIRE(stream->write(asBytes("hello\n")).has_value());
+    REQUIRE(receiveText(*stream, 6) == "hello\n");
+    stream->close();
 }
 
 TEST_CASE("TLS stream connects to a server whose keys are not distrusted")
@@ -204,7 +240,7 @@ TEST_CASE("TLS stream connects to a server whose keys are not distrusted")
     second.fill(0xff);
     const std::array<KeyHash, 2> hashes = {first, second};
     const auto keys = makeDistrustedKeysFile(hashes);
-    auto stream = connectToLocalServer(getTLSServerAddress(), keys);
+    auto stream = connectToLocalServer(getTLSServerAddress(), {.distrustedKeys = keys});
     waitForConnected(*stream);
 
     REQUIRE(stream->write(asBytes("hello\n")).has_value());

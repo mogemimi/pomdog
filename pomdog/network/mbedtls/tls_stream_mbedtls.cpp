@@ -32,6 +32,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 #endif
 #include "mbedtls/error.h"
+#include "mbedtls/pk.h"
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #endif
@@ -63,6 +64,23 @@ namespace pomdog::network::detail {
 namespace {
 
 using Clock = std::chrono::steady_clock;
+
+// NOTE: The PSA key type macros expand to C-style casts, which -Wold-style-cast rejects.
+POMDOG_CLANG_SUPPRESS_WARNING_PUSH
+POMDOG_CLANG_SUPPRESS_WARNING("-Wold-style-cast")
+POMDOG_GCC_SUPPRESS_WARNING_PUSH
+POMDOG_GCC_SUPPRESS_WARNING("-Wold-style-cast")
+constexpr auto psaSECPR1PublicKey = static_cast<psa_key_type_t>(PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1));
+POMDOG_GCC_SUPPRESS_WARNING_POP
+POMDOG_CLANG_SUPPRESS_WARNING_POP
+
+/// Reports whether certificate has an ECDSA key on the NIST P-256 curve.
+[[nodiscard]] bool
+hasP256Key(const ::mbedtls_x509_crt& certificate)
+{
+    return (mbedtls_pk_get_key_type(&certificate.pk) == psaSECPR1PublicKey) &&
+           (mbedtls_pk_get_bitlen(&certificate.pk) == 256);
+}
 
 /// Returns why the server certificate failed verification, as Mbed TLS
 /// reports in flags.
@@ -188,9 +206,7 @@ TLSStreamMbedTLS::connect(
     trustStore_ = std::move(trustStore);
     mbedtls_ssl_conf_authmode(&sslConfig_, MBEDTLS_SSL_VERIFY_REQUIRED);
     mbedtls_ssl_conf_ca_chain(&sslConfig_, trustStore_->getCertificates(), nullptr);
-    if (trustStore_->hasDistrustedKeys()) {
-        mbedtls_ssl_conf_verify(&sslConfig_, verifyCertificate, this);
-    }
+    mbedtls_ssl_conf_verify(&sslConfig_, verifyCertificate, this);
 
     if (auto ret = mbedtls_ssl_setup(&ssl_, &sslConfig_); ret != 0) {
         return std::unexpected(errors::make("mbedtls_ssl_setup failed, " + mbedTLSErrorToString(ret)));
@@ -321,8 +337,8 @@ void TLSStreamMbedTLS::handshake()
     }
 
     if (ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) {
-        if (!distrustedSubject_.empty()) {
-            disconnect(errors::make("the server certificate chain has a distrusted key: " + distrustedSubject_));
+        if (!chainRejection_.empty()) {
+            disconnect(errors::make(std::string{chainRejection_}));
             return;
         }
         const auto flags = mbedtls_ssl_get_verify_result(&ssl_);
@@ -427,21 +443,35 @@ void TLSStreamMbedTLS::disconnect(std::unique_ptr<Error>&& err)
     events_.push_back(StreamEvent{.kind = StreamEventKind::Disconnected, .data = {}, .error = std::move(err)});
 }
 
-int TLSStreamMbedTLS::verifyCertificate(void* context, ::mbedtls_x509_crt* certificate, [[maybe_unused]] int depth, u32* flags)
+int TLSStreamMbedTLS::verifyCertificate(void* context, ::mbedtls_x509_crt* certificate, int depth, u32* flags)
 {
     auto* stream = static_cast<TLSStreamMbedTLS*>(context);
     POMDOG_ASSERT(stream != nullptr);
     POMDOG_ASSERT(certificate != nullptr);
     POMDOG_ASSERT(flags != nullptr);
 
+    const auto reject = [&](std::string_view reason) {
+        *flags |= static_cast<u32>(MBEDTLS_X509_BADCERT_OTHER);
+        if (stream->chainRejection_.empty()) {
+            stream->chainRejection_ = "the server certificate chain has " + std::string{reason} + ": " + getSubjectName(*certificate);
+        }
+    };
+
     // NOTE: Mbed TLS calls this for each certificate of the chain that it
     // built, from the root to the server's, so a distrusted key fails the
     // handshake wherever it is, including in a cross-signed copy.
     if (stream->trustStore_->isDistrusted(*certificate)) {
-        *flags |= static_cast<u32>(MBEDTLS_X509_BADCERT_OTHER);
-        if (stream->distrustedSubject_.empty()) {
-            stream->distrustedSubject_ = getSubjectName(*certificate);
-        }
+        reject("a distrusted key");
+    }
+
+    // NOTE: Chrome stops trusting certificate authorities with ECDSA P-256
+    // keys on 2027-03-15 in chains that lead to a root of the Chrome Root
+    // Store, so a store of public roots rejects them too, while a private one
+    // accepts them as Chrome does. A certificate above the server's, the root
+    // included, is a certificate authority. The server's own certificate may
+    // keep a P-256 key.
+    if ((depth > 0) && stream->trustStore_->rejectsP256CertificateAuthorities() && hasP256Key(*certificate)) {
+        reject("a certificate authority with an ECDSA P-256 key");
     }
     return 0;
 }

@@ -3,6 +3,8 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
@@ -121,6 +123,13 @@ func run(out io.Writer, rootsFile, mozillaFile string, warnDays int, now time.Ti
 			} else {
 				report(r, cert, "error", "Mozilla does not trust this root")
 			}
+		}
+
+		// NOTE: Chrome stops trusting public certificate authorities with
+		// ECDSA P-256 keys from March 15, 2027, and a Pomdog trust store with
+		// rejectP256CertificateAuthorities rejects them in a chain.
+		if key, ok := cert.PublicKey.(*ecdsa.PublicKey); ok && (key.Curve == elliptic.P256()) {
+			report(r, cert, "error", "has an ECDSA P-256 key, which Chrome stops trusting on 2027-03-15")
 		}
 
 		if now.After(cert.NotAfter) {

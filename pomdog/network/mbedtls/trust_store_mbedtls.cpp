@@ -95,6 +95,7 @@ TrustStoreMbedTLS::initialize(const TrustStoreDesc& desc)
         }
         distrustedKeys_ = std::move(*keys);
     }
+    rejectP256CertificateAuthorities_ = desc.rejectP256CertificateAuthorities;
 
     // NOTE: A root that is also distrusted is a mistake in the shipped data.
     for (const auto* root = &certificates_; root != nullptr; root = root->next) {
@@ -111,9 +112,9 @@ TrustStoreMbedTLS::getCertificates() noexcept
     return &certificates_;
 }
 
-bool TrustStoreMbedTLS::hasDistrustedKeys() const noexcept
+bool TrustStoreMbedTLS::rejectsP256CertificateAuthorities() const noexcept
 {
-    return !distrustedKeys_.empty();
+    return rejectP256CertificateAuthorities_;
 }
 
 bool TrustStoreMbedTLS::isDistrusted(const ::mbedtls_x509_crt& certificate) const

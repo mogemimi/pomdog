@@ -26,6 +26,9 @@ with the roots trusted for TLS only.
    - Mozilla holds another edition of it: a certificate with the same subject
      and public key, but other bytes. Replace the root with Mozilla's edition.
    - Its fingerprint comment is missing or does not match the block.
+   - It has an ECDSA P-256 key. Chrome stops trusting public certificate
+     authorities with such keys on 2027-03-15, and a trust store with
+     `rejectP256CertificateAuthorities` rejects them in a chain.
    - It has expired.
 4. Report a warning for a root that expires within `-warn-days` days.
 5. Print a summary, and exit with 1 when there are errors.

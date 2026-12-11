@@ -4,6 +4,8 @@ package main
 
 import (
 	"bufio"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -56,6 +58,7 @@ func fakeTest(mode string, args []string) int {
 		"--tcp-server",
 		"--tls-server",
 		"--untrusted-tls-server",
+		"--p256-ca-tls-server",
 		"--udp-server",
 		"--closed-tcp-server",
 		"--ca-file",
@@ -318,6 +321,41 @@ func TestTLSEcho(t *testing.T) {
 		t.Fatalf("tls.Dial() failed: %v", err)
 	}
 	defer c.Close()
+	checkLineEcho(t, c)
+}
+
+// curveOf returns the curve of the ECDSA key of cert, or nil for another key.
+func curveOf(cert *x509.Certificate) elliptic.Curve {
+	if key, ok := cert.PublicKey.(*ecdsa.PublicKey); ok {
+		return key.Curve
+	}
+	return nil
+}
+
+func TestP256CATLSEcho(t *testing.T) {
+	s := startTestServers(t)
+	config, err := newTrustingConfig(s.caFile)
+	if err != nil {
+		t.Fatalf("newTrustingConfig() failed: %v", err)
+	}
+
+	// NOTE: crypto/tls trusts a P-256 authority, so the chain verifies here.
+	// A Pomdog trust store with rejectP256CertificateAuthorities rejects it.
+	c, err := tls.Dial("tcp", s.p256CATLSListener.Addr().String(), config)
+	if err != nil {
+		t.Fatalf("tls.Dial() failed: %v", err)
+	}
+	defer c.Close()
+
+	chains := c.ConnectionState().VerifiedChains
+	if (len(chains) != 1) || (len(chains[0]) != 3) {
+		t.Fatalf("verified chains = %v, want one chain of the server, the intermediate, and the root", chains)
+	}
+	for i, want := range []elliptic.Curve{elliptic.P256(), elliptic.P256(), elliptic.P384()} {
+		if got := curveOf(chains[0][i]); got != want {
+			t.Errorf("certificate %d of the chain has curve %v, want %v", i, got, want)
+		}
+	}
 	checkLineEcho(t, c)
 }
 

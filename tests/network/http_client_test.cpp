@@ -629,7 +629,7 @@ TEST_CASE("HTTPClient fails https requests to a server whose key is distrusted")
     const auto keys = pomdog::testing::makeDistrustedKeysFile(hashes);
 
     HTTPClientOptions options;
-    options.trustStore = loadTestTrustStore(keys);
+    options.trustStore = loadTestTrustStore({.distrustedKeys = keys});
     auto client = makeClient(options);
 
     const auto err = fetchError(*client, makeRequest(HTTPMethod::Get, localHTTPSURL("/echo")));

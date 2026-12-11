@@ -20,7 +20,9 @@ namespace pomdog::network {
 ///
 /// A TLS stream, and an `HTTPClient` for https requests, accepts a server only
 /// when its certificate chains up to one of the roots and names the host that
-/// it connects to, and when no certificate in the chain has a distrusted key.
+/// it connects to, and when no certificate in the chain has a distrusted key. A
+/// store created with `TrustStoreDesc::rejectP256CertificateAuthorities` also
+/// rejects a chain in which a certificate authority has an ECDSA P-256 key.
 /// Pomdog has no built-in roots, so the application creates a store from the
 /// roots it ships, such as `assets/certificates/root_certificates.pem`. A store
 /// does not change after it is created, so streams and clients can share it.
@@ -47,6 +49,16 @@ struct TrustStoreDesc final {
     /// writes from a PEM file of distrusted certificates, such as
     /// `assets/certificates/distrusted_certificates.pem`. Empty for none.
     std::span<const u8> distrustedKeys = {};
+
+    /// True to reject a chain in which a certificate authority, the root
+    /// included, has an ECDSA P-256 key. Chrome stops trusting such chains on
+    /// 2027-03-15 when they lead to a root of the Chrome Root Store, but keeps
+    /// trusting a private certificate authority that the user trusts locally.
+    /// Set it for public roots, such as
+    /// `assets/certificates/root_certificates.pem`, and leave it false for a
+    /// private authority of the game's own servers. Ignored on the web, where
+    /// the browser verifies servers.
+    bool rejectP256CertificateAuthorities = false;
 };
 
 /// Creates a trust store from desc.

@@ -103,8 +103,9 @@ private:
 
     void closeConnection() noexcept;
 
-    /// Checks each certificate of the server's chain against the distrusted
-    /// keys, as Mbed TLS verifies it. A distrusted key fails the handshake.
+    /// Checks each certificate of the server's chain, as Mbed TLS verifies it.
+    /// A distrusted key fails the handshake, and so does a certificate
+    /// authority with an ECDSA P-256 key when the store rejects them.
     static int
     verifyCertificate(void* context, ::mbedtls_x509_crt* certificate, int depth, u32* flags);
 
@@ -135,9 +136,9 @@ private:
     /// MBEDTLS_ERR_SSL_WANT_WRITE, or zero.
     std::size_t pendingWriteSize_ = 0;
 
-    /// The subject of a certificate whose key verifyCertificate() found
-    /// distrusted, or empty.
-    std::string distrustedSubject_;
+    /// Why verifyCertificate() rejected the server's chain, with the subject
+    /// of the first certificate that it rejected, or empty.
+    std::string chainRejection_;
 
     Duration connectTimeout_ = Duration::zero();
     Duration idleTimeout_ = Duration::zero();
