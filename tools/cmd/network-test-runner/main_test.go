@@ -60,6 +60,7 @@ func fakeTest(mode string, args []string) int {
 		"--untrusted-tls-server",
 		"--p256-ca-tls-server",
 		"--p256-root-tls-server",
+		"--wrong-usage-tls-server",
 		"--udp-server",
 		"--closed-tcp-server",
 		"--ca-file",
@@ -385,6 +386,26 @@ func TestP256RootTLSEcho(t *testing.T) {
 		}
 	}
 	checkLineEcho(t, c)
+}
+
+func TestWrongUsageTLSFails(t *testing.T) {
+	s := startTestServers(t)
+	config, err := newTrustingConfig(s.caFile)
+	if err != nil {
+		t.Fatalf("newTrustingConfig() failed: %v", err)
+	}
+
+	// NOTE: The chain verifies, but the certificate allows only client
+	// authentication, so crypto/tls rejects it as Pomdog does.
+	c, err := tls.Dial("tcp", s.wrongUsageTLSListener.Addr().String(), config)
+	if err == nil {
+		c.Close()
+		t.Fatal("tls.Dial() succeeded, want an incompatible key usage")
+	}
+	var invalid x509.CertificateInvalidError
+	if !errors.As(err, &invalid) || (invalid.Reason != x509.IncompatibleUsage) {
+		t.Errorf("tls.Dial() failed with %v, want an incompatible key usage", err)
+	}
 }
 
 func TestTLSDropWithoutCloseNotify(t *testing.T) {

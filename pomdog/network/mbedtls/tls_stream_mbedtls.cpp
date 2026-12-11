@@ -54,6 +54,7 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -336,7 +337,13 @@ void TLSStreamMbedTLS::handshake()
         return;
     }
 
-    if (ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) {
+    // NOTE: Mbed TLS returns MBEDTLS_ERR_X509_CERT_VERIFY_FAILED when the
+    // chain fails, and MBEDTLS_ERR_SSL_BAD_CERTIFICATE when a check after the
+    // chain fails, such as the key usage of the server's certificate or, with
+    // TLS 1.2, the curve of its key. Both leave flags in the verify result. A
+    // malformed Certificate message also returns the latter, but leaves the
+    // result unavailable, which mbedtls_ssl_get_verify_result() reports as -1u.
+    if ((ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) || (ret == MBEDTLS_ERR_SSL_BAD_CERTIFICATE)) {
         const auto flags = mbedtls_ssl_get_verify_result(&ssl_);
         if (!chainRejection_.empty()) {
             // NOTE: Only verifyCertificate() sets MBEDTLS_X509_BADCERT_OTHER,
@@ -350,8 +357,10 @@ void TLSStreamMbedTLS::handshake()
             disconnect(errors::make(std::move(message)));
             return;
         }
-        disconnect(errors::make("the server certificate failed verification: " + verifyResultToString(flags)));
-        return;
+        if ((flags != 0) && (flags != std::numeric_limits<u32>::max())) {
+            disconnect(errors::make("the server certificate failed verification: " + verifyResultToString(flags)));
+            return;
+        }
     }
     if (ret != 0) {
         disconnect(errors::make("mbedtls_ssl_handshake failed, " + mbedTLSErrorToString(ret)));

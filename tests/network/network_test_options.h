@@ -64,6 +64,13 @@ getP256CATLSServerAddress() noexcept;
 [[nodiscard]] std::string_view
 getP256RootTLSServerAddress() noexcept;
 
+/// Returns the address of the local TLS server that echoes each line with a
+/// certificate whose extended key usage allows only client authentication,
+/// which `--wrong-usage-tls-server` named. The chain verifies, but the TLS
+/// client rejects the certificate in a check after the chain.
+[[nodiscard]] std::string_view
+getWrongUsageTLSServerAddress() noexcept;
+
 /// Returns the address of the local UDP server that echoes each datagram,
 /// which `--udp-server` named.
 [[nodiscard]] std::string_view

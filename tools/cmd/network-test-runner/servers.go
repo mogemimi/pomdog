@@ -24,20 +24,21 @@ import (
 // servers holds the local servers that the network tests talk to. Each one
 // listens on a port of 127.0.0.1 that the system picks.
 type servers struct {
-	httpServer           *http.Server
-	httpListener         net.Listener
-	httpsServer          *http.Server
-	httpsListener        net.Listener
-	tls12HTTPSServer     *http.Server
-	tls12HTTPSListener   net.Listener
-	rsaHTTPSServer       *http.Server
-	rsaHTTPSListener     net.Listener
-	tcpListener          net.Listener
-	tlsListener          net.Listener
-	untrustedTLSListener net.Listener
-	p256CATLSListener    net.Listener
-	p256RootTLSListener  net.Listener
-	udpConn              net.PacketConn
+	httpServer            *http.Server
+	httpListener          net.Listener
+	httpsServer           *http.Server
+	httpsListener         net.Listener
+	tls12HTTPSServer      *http.Server
+	tls12HTTPSListener    net.Listener
+	rsaHTTPSServer        *http.Server
+	rsaHTTPSListener      net.Listener
+	tcpListener           net.Listener
+	tlsListener           net.Listener
+	untrustedTLSListener  net.Listener
+	p256CATLSListener     net.Listener
+	p256RootTLSListener   net.Listener
+	wrongUsageTLSListener net.Listener
+	udpConn               net.PacketConn
 
 	// closedTCPAddress is an address of 127.0.0.1 where nothing listens, so
 	// that a connection to it is refused.
@@ -47,13 +48,13 @@ type servers struct {
 	caDir string
 
 	// caFile holds the roots that the TLS servers chain up to, except the
-	// untrusted one. The P-256 CA server chains up to the ECDSA root through
-	// an intermediate authority with an ECDSA P-256 key, and the P-256 root
-	// server chains up to a root with an ECDSA P-256 key.
+	// untrusted one. The P-256 CA server chains up to the ECDSA P-384 root
+	// through an intermediate authority with an ECDSA P-256 key, and the P-256
+	// root server chains up to a root with an ECDSA P-256 key.
 	caFile string
 
-	// caKeyHash and serverKeyHash are the key hashes of the ECDSA root and of
-	// the ECDSA certificate of the TLS servers.
+	// caKeyHash and serverKeyHash are the key hashes of the ECDSA P-384 root
+	// and of the ECDSA certificate of the TLS servers.
 	caKeyHash     string
 	serverKeyHash string
 }
@@ -92,6 +93,7 @@ func (s *servers) start(certs *certificates) error {
 	rsaTLS := &tls.Config{Certificates: []tls.Certificate{certs.rsaServer}}
 	p256CATLS := &tls.Config{Certificates: []tls.Certificate{certs.p256CAServer}}
 	p256RootTLS := &tls.Config{Certificates: []tls.Certificate{certs.p256RootServer}}
+	wrongUsageTLS := &tls.Config{Certificates: []tls.Certificate{certs.wrongUsageServer}}
 
 	// NOTE: TLS 1.2 with ChaCha20-Poly1305, so that the tests cover both the
 	// older protocol and the AEAD cipher besides AES-GCM.
@@ -129,6 +131,9 @@ func (s *servers) start(certs *certificates) error {
 	if s.p256RootTLSListener, err = listen(p256RootTLS); err != nil {
 		return fmt.Errorf("failed to listen for TLS with a P-256 root: %w", err)
 	}
+	if s.wrongUsageTLSListener, err = listen(wrongUsageTLS); err != nil {
+		return fmt.Errorf("failed to listen for TLS with a certificate of the wrong usage: %w", err)
+	}
 	if s.udpConn, err = net.ListenPacket("udp", "127.0.0.1:0"); err != nil {
 		return fmt.Errorf("failed to listen for UDP: %w", err)
 	}
@@ -149,6 +154,7 @@ func (s *servers) start(certs *certificates) error {
 	go serveLineEcho(s.untrustedTLSListener)
 	go serveLineEcho(s.p256CATLSListener)
 	go serveLineEcho(s.p256RootTLSListener)
+	go serveLineEcho(s.wrongUsageTLSListener)
 	go serveUDPEcho(s.udpConn)
 	return nil
 }
@@ -194,6 +200,7 @@ func (s *servers) options() []string {
 		"--untrusted-tls-server=" + s.untrustedTLSListener.Addr().String(),
 		"--p256-ca-tls-server=" + s.p256CATLSListener.Addr().String(),
 		"--p256-root-tls-server=" + s.p256RootTLSListener.Addr().String(),
+		"--wrong-usage-tls-server=" + s.wrongUsageTLSListener.Addr().String(),
 		"--udp-server=" + s.udpConn.LocalAddr().String(),
 		"--closed-tcp-server=" + s.closedTCPAddress,
 		"--ca-file=" + s.caFile,
@@ -219,7 +226,7 @@ func (s *servers) close() {
 			h.listener.Close()
 		}
 	}
-	for _, l := range []net.Listener{s.tcpListener, s.tlsListener, s.untrustedTLSListener, s.p256CATLSListener, s.p256RootTLSListener} {
+	for _, l := range []net.Listener{s.tcpListener, s.tlsListener, s.untrustedTLSListener, s.p256CATLSListener, s.p256RootTLSListener, s.wrongUsageTLSListener} {
 		if l != nil {
 			l.Close()
 		}

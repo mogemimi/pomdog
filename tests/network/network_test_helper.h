@@ -98,7 +98,7 @@ readTestRootCertificate()
 {
 #if defined(POMDOG_PLATFORM_EMSCRIPTEN)
     // NOTE: The store holds nothing on the web, where Node.js verifies the
-    // servers with the root that NODE_EXTRA_CA_CERTS names. The runner sets it.
+    // servers with the roots that NODE_EXTRA_CA_CERTS names. The runner sets it.
     return {};
 #else
     const auto path = std::string{pomdog::testing::getCAFile()};

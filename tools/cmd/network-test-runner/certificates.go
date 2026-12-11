@@ -23,12 +23,12 @@ import (
 // certificates holds the certificates of the TLS servers. The runner creates
 // them at each start, so no key is kept on disk or in the repository.
 type certificates struct {
-	// caPEM holds the roots, in PEM format, that the tests trust: one with an
-	// ECDSA key and one with an RSA key.
+	// caPEM holds the roots, in PEM format, that the tests trust: an ECDSA
+	// P-384 root, an ECDSA P-256 root, and an RSA root.
 	caPEM []byte
 
 	// server is the certificate for 127.0.0.1 with an ECDSA key, which the
-	// ECDSA root signs.
+	// ECDSA P-384 root signs.
 	server tls.Certificate
 
 	// rsaServer is the certificate for 127.0.0.1 with an RSA key, which the RSA
@@ -37,20 +37,25 @@ type certificates struct {
 
 	// p256CAServer is the certificate for 127.0.0.1 with an ECDSA key, which an
 	// intermediate authority with an ECDSA P-256 key signs, with that
-	// intermediate. The ECDSA root signs the intermediate.
+	// intermediate. The ECDSA P-384 root signs the intermediate.
 	p256CAServer tls.Certificate
 
 	// p256RootServer is the certificate for 127.0.0.1 with an ECDSA key, which
 	// a root with an ECDSA P-256 key signs.
 	p256RootServer tls.Certificate
 
+	// wrongUsageServer is the certificate for 127.0.0.1 with an ECDSA key,
+	// which the ECDSA P-384 root signs, and whose extended key usage allows
+	// only client authentication.
+	wrongUsageServer tls.Certificate
+
 	// untrusted is a self-signed certificate for 127.0.0.1, which no trust
 	// store of the tests holds.
 	untrusted tls.Certificate
 
 	// caKeyHash and serverKeyHash are the SHA-256 hashes, in hexadecimal, of
-	// the SubjectPublicKeyInfo of the ECDSA root and of server, which the tests
-	// distrust.
+	// the SubjectPublicKeyInfo of the ECDSA P-384 root and of server, which
+	// the tests distrust.
 	caKeyHash     string
 	serverKeyHash string
 }
@@ -61,9 +66,9 @@ type certificates struct {
 func newCertificates() (*certificates, error) {
 	// NOTE: A trust store with rejectP256CertificateAuthorities rejects a
 	// certificate authority with an ECDSA P-256 key, as Chrome does for public
-	// roots from March 15, 2027, so the ECDSA root has a P-384 key that the
-	// tests trust with or without it. Another root has a P-256 key, so that
-	// the tests cover a rejected root besides a rejected intermediate.
+	// roots from March 15, 2027, so the root of most servers has a P-384 key
+	// that the tests trust with or without it. Another root has a P-256 key,
+	// so that the tests cover a rejected root besides a rejected intermediate.
 	caKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate the CA key: %w", err)
@@ -114,6 +119,10 @@ func newCertificates() (*certificates, error) {
 	if err != nil {
 		return nil, err
 	}
+	wrongUsageServer, err := newLeafCertificate("Pomdog Network Test Wrong Usage Server", ca, caKey, x509.ExtKeyUsageClientAuth)
+	if err != nil {
+		return nil, err
+	}
 	untrusted, err := newServerCertificate("Pomdog Network Test Untrusted Server", nil, nil)
 	if err != nil {
 		return nil, err
@@ -128,14 +137,15 @@ func newCertificates() (*certificates, error) {
 	caPEM = append(caPEM, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: p256Root.Raw})...)
 
 	return &certificates{
-		caPEM:          caPEM,
-		server:         server,
-		rsaServer:      rsaServer,
-		p256CAServer:   p256CAServer,
-		p256RootServer: p256RootServer,
-		untrusted:      untrusted,
-		caKeyHash:      keyHash(ca),
-		serverKeyHash:  keyHash(serverCert),
+		caPEM:            caPEM,
+		server:           server,
+		rsaServer:        rsaServer,
+		p256CAServer:     p256CAServer,
+		p256RootServer:   p256RootServer,
+		wrongUsageServer: wrongUsageServer,
+		untrusted:        untrusted,
+		caKeyHash:        keyHash(ca),
+		serverKeyHash:    keyHash(serverCert),
 	}, nil
 }
 
@@ -195,6 +205,12 @@ func newTemplate(commonName string) (*x509.Certificate, error) {
 // signs with parentKey, or a self-signed one when parent is nil. Its key is of
 // the same type as parentKey, and an ECDSA one when parent is nil.
 func newServerCertificate(commonName string, parent *x509.Certificate, parentKey crypto.Signer) (tls.Certificate, error) {
+	return newLeafCertificate(commonName, parent, parentKey, x509.ExtKeyUsageServerAuth)
+}
+
+// newLeafCertificate returns a certificate for 127.0.0.1 as
+// newServerCertificate does, with usage as its only extended key usage.
+func newLeafCertificate(commonName string, parent *x509.Certificate, parentKey crypto.Signer, usage x509.ExtKeyUsage) (tls.Certificate, error) {
 	var key crypto.Signer
 	var err error
 	if _, isRSA := parentKey.(*rsa.PrivateKey); isRSA {
@@ -210,7 +226,7 @@ func newServerCertificate(commonName string, parent *x509.Certificate, parentKey
 		return tls.Certificate{}, err
 	}
 	template.KeyUsage = x509.KeyUsageDigitalSignature
-	template.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+	template.ExtKeyUsage = []x509.ExtKeyUsage{usage}
 	template.IPAddresses = []net.IP{net.IPv4(127, 0, 0, 1)}
 
 	if parent == nil {

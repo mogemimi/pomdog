@@ -34,6 +34,7 @@ using pomdog::testing::getServerKeyHash;
 using pomdog::testing::getTLS12HTTPSServerAddress;
 using pomdog::testing::getTLSServerAddress;
 using pomdog::testing::getUntrustedTLSServerAddress;
+using pomdog::testing::getWrongUsageTLSServerAddress;
 using pomdog::testing::KeyHash;
 using pomdog::testing::makeDistrustedKeysFile;
 using pomdog::testing::parseKeyHash;
@@ -311,6 +312,17 @@ TEST_CASE("TLS stream rejects a certificate that names another host")
 
     const auto err = waitForDisconnected(*stream);
     REQUIRE_MESSAGE(isVerificationError(err), describe(err));
+}
+
+TEST_CASE("TLS stream tells why it rejects a certificate whose usage does not allow a server")
+{
+    // NOTE: The chain verifies, and Mbed TLS rejects the certificate in a
+    // check after the chain, which it reports with another error code.
+    auto stream = connectToLocalServer(getWrongUsageTLSServerAddress());
+
+    const auto err = waitForDisconnected(*stream);
+    REQUIRE_MESSAGE(isVerificationError(err), describe(err));
+    REQUIRE_MESSAGE(err->toString().find("extendedKeyUsage") != std::string::npos, describe(err));
 }
 
 TEST_CASE("connectTLSStream fails without a trust store")
