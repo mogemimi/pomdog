@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 env:
   VULKAN_SDK_VERSION: "1.4.341.1"
 
