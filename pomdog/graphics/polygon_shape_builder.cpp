@@ -413,7 +413,7 @@ void PolygonShapeBuilder::drawSphere(
     const auto sectors = std::max(segments, 4);
 
     std::vector<Vector3> sphereVertices;
-    sphereVertices.reserve(rings * sectors);
+    sphereVertices.reserve(static_cast<std::size_t>(rings) * static_cast<std::size_t>(sectors));
 
     const auto R = 1.0f / static_cast<f32>(rings - 1);
     const auto S = 1.0f / static_cast<f32>(sectors - 1);
