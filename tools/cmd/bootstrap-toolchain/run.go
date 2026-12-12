@@ -80,7 +80,7 @@ func run(config *Config, args *RunArgs) error {
 				}
 			}
 
-			if err := command([]string{"unzip", temp, "-d", tempDir}); err != nil {
+			if err := extractZIP(temp, tempDir); err != nil {
 				return err
 			}
 
@@ -318,6 +318,30 @@ func run(config *Config, args *RunArgs) error {
 	}
 
 	return nil
+}
+
+func extractZIP(archivePath, destDir string) error {
+	err := command([]string{"unzip", archivePath, "-d", destDir})
+	if !errors.Is(err, exec.ErrNotFound) {
+		return err
+	}
+
+	// NOTE: The GitHub Actions windows-11-arm image includes 7-Zip.
+	// Bootstrap needs it when unzip is missing from the runner's PATH.
+	// On Windows, a default 7-Zip installation may leave 7z.exe off PATH.
+	sevenZip, err := exec.LookPath("7z")
+	if errors.Is(err, exec.ErrNotFound) && runtime.GOOS == "windows" {
+		if programFiles := os.Getenv("ProgramFiles"); filepath.IsAbs(programFiles) {
+			sevenZip, err = exec.LookPath(filepath.Join(programFiles, "7-Zip", "7z.exe"))
+		}
+	}
+	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("extract ZIP %q: install unzip or add 7z to PATH", archivePath)
+	}
+	if err != nil {
+		return fmt.Errorf("extract ZIP %q: %w", archivePath, err)
+	}
+	return command([]string{sevenZip, "x", "-y", "-o" + destDir, "--", archivePath})
 }
 
 func command(args []string) error {
