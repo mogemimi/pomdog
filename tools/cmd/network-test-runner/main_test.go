@@ -258,6 +258,13 @@ func TestHTTPServer(t *testing.T) {
 			t.Errorf("Close = %v, body = %q, want true and empty", resp.Close, body)
 		}
 	})
+	t.Run("WebSocket close code out of range", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodGet, base+"/ws/close?code=65536", nil)
+		resp, _ := fetch(t, client, req)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("status = %d, want 400", resp.StatusCode)
+		}
+	})
 }
 
 func TestHTTPSServer(t *testing.T) {

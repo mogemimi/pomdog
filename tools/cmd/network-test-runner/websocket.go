@@ -334,7 +334,15 @@ func handleWebSocketEcho(w http.ResponseWriter, r *http.Request) {
 // the query, or without a code when the query has none, and closes the
 // connection once the client answers.
 func handleWebSocketClose(w http.ResponseWriter, r *http.Request) {
-	code, _ := strconv.Atoi(r.URL.Query().Get("code"))
+	code := 0
+	if s := r.URL.Query().Get("code"); s != "" {
+		n, err := strconv.ParseUint(s, 10, 16)
+		if err != nil {
+			http.Error(w, "the code must be from 0 to 65535", http.StatusBadRequest)
+			return
+		}
+		code = int(n)
+	}
 	c, err := acceptWebSocket(w, r, "", nil)
 	if err != nil {
 		return
