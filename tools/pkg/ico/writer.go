@@ -104,8 +104,9 @@ func Encode(w io.Writer, imgSrc image.Image) error {
 }
 
 // EncodeMulti writes multiple sizes of imgSrc into a single ICO file.
-// Each value in sizes specifies a square icon edge length in pixels.
-// Values larger than 256 are capped to 256 per the ICO specification.
+// Each value in sizes specifies a square icon edge length in pixels, and must
+// be positive. Values larger than 256 are capped to 256 per the ICO
+// specification.
 // Images are resampled with CatmullRom.
 func EncodeMulti(w io.Writer, imgSrc image.Image, sizes []int) error {
 	const MaxSize = 256
@@ -124,6 +125,9 @@ func EncodeMulti(w io.Writer, imgSrc image.Image, sizes []int) error {
 
 	images := make([]encodedImage, 0, len(sizes))
 	for _, size := range sizes {
+		if size <= 0 {
+			return fmt.Errorf("size must be > 0, got %d", size)
+		}
 		s := size
 		if s > MaxSize {
 			s = MaxSize
@@ -152,15 +156,15 @@ func EncodeMulti(w io.Writer, imgSrc image.Image, sizes []int) error {
 	dataOffset := uint32(HeaderBytes + DirectoryEntryBytes*len(images))
 
 	for _, img := range images {
-		imgWidth := uint8(img.width)
-		imgHeight := uint8(img.height)
 		// NOTE: Value 0 represents 256 per the ICO spec (Windows 95+).
 		//       https://devblogs.microsoft.com/oldnewthing/20101018-00/?p=12513
-		if img.width == MaxSize {
-			imgWidth = 0
+		imgWidth := uint8(0)
+		if img.width < MaxSize {
+			imgWidth = uint8(img.width)
 		}
-		if img.height == MaxSize {
-			imgHeight = 0
+		imgHeight := uint8(0)
+		if img.height < MaxSize {
+			imgHeight = uint8(img.height)
 		}
 		entry := IconDirectoryEntry{
 			ImageWidth:   imgWidth,
