@@ -6,7 +6,9 @@
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
+#include <limits>
 #include <utility>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
@@ -18,7 +20,10 @@ Image::Image(i32 widthIn, i32 heightIn)
 {
     POMDOG_ASSERT(width_ > 0);
     POMDOG_ASSERT(height_ > 0);
-    data_.resize(width_ * height_);
+
+    // NOTE: getPixel and setPixel compute indices in i32.
+    POMDOG_ASSERT(width_ <= std::numeric_limits<i32>::max() / height_);
+    data_.resize(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_));
 }
 
 Image::Image(Image&& other)

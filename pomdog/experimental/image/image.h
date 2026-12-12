@@ -23,6 +23,8 @@ private:
 
 public:
     /// Creates an image with `width` and `height` in pixels.
+    ///
+    /// `width * height` must not exceed the maximum value of i32.
     Image(i32 width, i32 height);
 
     Image() = delete;
