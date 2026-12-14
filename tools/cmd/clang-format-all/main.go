@@ -34,8 +34,20 @@ func main() {
 
 		if runtime.GOOS == "windows" {
 			searchPaths = append(searchPaths, "${programfiles}/LLVM/bin/clang-format.exe")
-			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Professional/VC/Tools/Llvm/bin/clang-format.exe")
-			searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/bin/clang-format.exe")
+
+			// NOTE: Visual Studio may install the LLVM tools for other hosts next to
+			// the native ones (e.g. ARM64 on an x64 machine with the ARM64 build tools),
+			// so pick the directory that matches the architecture of this tool.
+			switch runtime.GOARCH {
+			case "amd64":
+				searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Enterprise/VC/Tools/Llvm/x64/bin/clang-format.exe")
+				searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Professional/VC/Tools/Llvm/x64/bin/clang-format.exe")
+				searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-format.exe")
+			case "arm64":
+				searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Enterprise/VC/Tools/Llvm/ARM64/bin/clang-format.exe")
+				searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Professional/VC/Tools/Llvm/ARM64/bin/clang-format.exe")
+				searchPaths = append(searchPaths, "${programfiles}/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/ARM64/bin/clang-format.exe")
+			}
 		}
 
 		for _, s := range searchPaths {
