@@ -114,8 +114,14 @@ enumerateUniforms(const ShaderProgramGL4& shaderProgram) noexcept
         GLenum uniformType = 0;
         GLint uniformNameLength = 0;
 
-        glGetActiveUniform(shaderProgram.value, uniformIndex, maxUniformNameLength,
-            &uniformNameLength, &arrayCount, &uniformType, name.data());
+        glGetActiveUniform(
+            shaderProgram.value,
+            uniformIndex,
+            maxUniformNameLength,
+            &uniformNameLength,
+            &arrayCount,
+            &uniformType,
+            name.data());
 
         POMDOG_ASSERT(uniformNameLength > 0);
 
@@ -133,8 +139,9 @@ enumerateUniforms(const ShaderProgramGL4& shaderProgram) noexcept
     }
 
     // TODO: Replace the following code by GL_ARB_shading_language_420pack on OpenGL 4.2+:
-    std::sort(std::begin(uniformVariables), std::end(uniformVariables),
-        [](const UniformGL4& a, const UniformGL4& b) { return a.name < b.name; });
+    std::sort(std::begin(uniformVariables), std::end(uniformVariables), [](const UniformGL4& a, const UniformGL4& b) {
+        return a.name < b.name;
+    });
 
     return uniformVariables;
 }

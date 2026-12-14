@@ -179,10 +179,10 @@ parseHeader(HTTPResponse& response, std::string_view header)
     const auto space = line.find(' ');
     const auto protocol = line.substr(0, space);
     if (!((protocol.size() >= 8) &&
-            equalsIgnoringCase(protocol.substr(0, 5), "HTTP/") &&
-            isDigit(protocol[5]) &&
-            (protocol[6] == '.') &&
-            isDigit(protocol[7]))) {
+          equalsIgnoringCase(protocol.substr(0, 5), "HTTP/") &&
+          isDigit(protocol[5]) &&
+          (protocol[6] == '.') &&
+          isDigit(protocol[7]))) {
         return std::unexpected(errors::make("Invalid HTTP Response protocol"));
     }
     if (space == std::string_view::npos) {

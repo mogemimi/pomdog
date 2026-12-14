@@ -164,7 +164,8 @@ void setViewportImpl(
 
     glViewport(viewport.topLeftX, viewportY, viewport.width, viewport.height);
 
-    static_assert(std::is_same<GLfloat, decltype(viewport.minDepth)>::value && std::is_same<GLfloat, decltype(viewport.maxDepth)>::value,
+    static_assert(
+        std::is_same_v<GLfloat, decltype(viewport.minDepth)> && std::is_same_v<GLfloat, decltype(viewport.maxDepth)>,
         "NOTE: You can use glDepthRange instead of glDepthRangef");
 
     POMDOG_ASSERT(!std::isinf(viewport.minDepth));

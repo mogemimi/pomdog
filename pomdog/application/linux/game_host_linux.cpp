@@ -238,7 +238,8 @@ public:
     }
 
     [[nodiscard]] std::unique_ptr<Error>
-    initialize(const gpu::PresentationParameters& presentationParameters,
+    initialize(
+        const gpu::PresentationParameters& presentationParameters,
         const GameHostOptions& options,
         std::shared_ptr<DiagnosticQueue> diagnostics,
         std::function<void(std::unique_ptr<Error> diagnostic)> onDiagnostic)
@@ -661,7 +662,8 @@ GameHostLinux::GameHostLinux() noexcept = default;
 GameHostLinux::~GameHostLinux() = default;
 
 std::tuple<std::shared_ptr<GameHostLinux>, std::unique_ptr<Error>>
-GameHostLinux::create(const gpu::PresentationParameters& presentationParameters,
+GameHostLinux::create(
+    const gpu::PresentationParameters& presentationParameters,
     const GameHostOptions& options,
     std::shared_ptr<DiagnosticQueue> diagnostics,
     std::function<void(std::unique_ptr<Error> diagnostic)> onDiagnostic) noexcept

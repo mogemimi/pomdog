@@ -27,10 +27,9 @@ auto findState(
     -> decltype(states.begin())
 {
     // NOTE: A graph has a few states, so a linear search is enough.
-    return std::find_if(std::begin(states), std::end(states),
-        [&stateKey](const AnimationGraphState& state) {
-            return state.key == stateKey;
-        });
+    return std::find_if(std::begin(states), std::end(states), [&stateKey](const AnimationGraphState& state) {
+        return state.key == stateKey;
+    });
 }
 
 AnimationTimeInterval
@@ -117,7 +116,8 @@ Animator::Impl::Impl(
     POMDOG_ASSERT(animationGraph->states.front().tree);
 
     currentAnimation.key = animationGraph->states.front().key;
-    currentAnimation.node = std::shared_ptr<AnimationNode>(animationGraph,
+    currentAnimation.node = std::shared_ptr<AnimationNode>(
+        animationGraph,
         animationGraph->states.front().tree.get());
 }
 

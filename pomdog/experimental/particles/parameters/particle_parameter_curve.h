@@ -24,8 +24,9 @@ binarySearchNearestPoints(ForwardIterator first, ForwardIterator last, const Key
     //static_assert(std::is_same<typename std::remove_reference<decltype(*first)>::type, T>::value, "");
     POMDOG_ASSERT(first != last);
 
-    auto it = std::lower_bound(first, last, value,
-        [](const KeyType& a, const KeyType& b) { return a.timeSeconds < b.timeSeconds; });
+    auto it = std::lower_bound(first, last, value, [](const KeyType& a, const KeyType& b) {
+        return a.timeSeconds < b.timeSeconds;
+    });
 
     if (it == last) {
         return std::make_pair(std::prev(last), std::prev(last));
@@ -54,10 +55,12 @@ public:
 #if defined(POMDOG_DEBUG_BUILD)
         using CurveKeyType = ParticleCurveKey<T>;
 
-        POMDOG_ASSERT(std::is_sorted(std::begin(keys_), std::end(keys_),
-            [](const CurveKeyType& a, const CurveKeyType& b) { return a.timeSeconds < b.timeSeconds; }));
-        POMDOG_ASSERT(std::find_if(std::begin(keys_), std::end(keys_),
-                          [](const CurveKeyType& p) { return p.timeSeconds < 0 || p.timeSeconds > 1; }) == std::end(keys_));
+        POMDOG_ASSERT(std::is_sorted(std::begin(keys_), std::end(keys_), [](const CurveKeyType& a, const CurveKeyType& b) {
+            return a.timeSeconds < b.timeSeconds;
+        }));
+        POMDOG_ASSERT(std::find_if(std::begin(keys_), std::end(keys_), [](const CurveKeyType& p) {
+                          return p.timeSeconds < 0 || p.timeSeconds > 1;
+                      }) == std::end(keys_));
 #endif
     }
 

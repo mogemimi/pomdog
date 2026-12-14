@@ -786,10 +786,12 @@ private:
         const auto display = x11Context_->Display;
 
 #if defined(X_HAVE_UTF8_STRING)
-        Xutf8SetWMProperties(display, window_, title_.c_str(), title_.c_str(),
+        Xutf8SetWMProperties(
+            display, window_, title_.c_str(), title_.c_str(),
             nullptr, 0, nullptr, nullptr, nullptr);
 #else
-        XmbSetWMProperties(display, window_, title_.c_str(), title_.c_str(),
+        XmbSetWMProperties(
+            display, window_, title_.c_str(), title_.c_str(),
             nullptr, 0, nullptr, nullptr, nullptr);
 #endif
 

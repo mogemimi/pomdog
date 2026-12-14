@@ -103,8 +103,10 @@ loadTexture2DFromBytes(
         -> std::tuple<std::shared_ptr<gpu::Texture2D>, std::unique_ptr<Error>> {
         auto [image, decodeErr] = decodeFn();
         if (decodeErr != nullptr) {
-            return {nullptr, errors::wrap(std::move(decodeErr),
-                                 std::string("cannot load the ") + formatName + " texture")};
+            return {
+                nullptr,
+                errors::wrap(std::move(decodeErr), std::string("cannot load the ") + formatName + " texture"),
+            };
         }
 
         constexpr bool generateMipmap = false;

@@ -46,7 +46,8 @@ public:
     /// `onDiagnostic` once per frame on the game loop thread; `onDiagnostic`
     /// may be empty, which discards them.
     [[nodiscard]] static std::tuple<std::shared_ptr<GameHostLinux>, std::unique_ptr<Error>>
-    create(const gpu::PresentationParameters& presentationParameters,
+    create(
+        const gpu::PresentationParameters& presentationParameters,
         const GameHostOptions& options,
         std::shared_ptr<DiagnosticQueue> diagnostics,
         std::function<void(std::unique_ptr<Error> diagnostic)> onDiagnostic) noexcept;

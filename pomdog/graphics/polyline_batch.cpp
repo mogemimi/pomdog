@@ -242,8 +242,11 @@ PolylineBatchImpl::initialize(
         }
 
 #ifdef POMDOG_POLYLINE_DEBUG
-        debugVertexBuffer_ = std::make_shared<VertexBuffer>(graphicsDevice,
-            maxVertexCount_, sizeof(PolylineVertex), gpu::BufferUsage::Dynamic);
+        debugVertexBuffer_ = std::make_shared<VertexBuffer>(
+            graphicsDevice,
+            maxVertexCount_,
+            sizeof(PolylineVertex),
+            gpu::BufferUsage::Dynamic);
 #endif
     }
     {
@@ -613,38 +616,46 @@ void PolylineBatchImpl::drawCircle(const Vector2& position, f32 radius, const Co
 
 void PolylineBatchImpl::drawLine(const Vector2& start, const Vector2& end, const Color& color, f32 thickness)
 {
-    drawPathImpl(std::vector<PolylineBatchVertex>{
-                     PolylineBatchVertex{Vector3{start, 0.0f}, color},
-                     PolylineBatchVertex{Vector3{end, 0.0f}, color},
-                 },
-        false, thickness);
+    drawPathImpl(
+        std::vector<PolylineBatchVertex>{
+            PolylineBatchVertex{Vector3{start, 0.0f}, color},
+            PolylineBatchVertex{Vector3{end, 0.0f}, color},
+        },
+        false,
+        thickness);
 }
 
 void PolylineBatchImpl::drawLine(const Vector2& start, const Vector2& end, const Color& startColor, const Color& endColor, f32 thickness)
 {
-    drawPathImpl(std::vector<PolylineBatchVertex>{
-                     PolylineBatchVertex{Vector3{start, 0.0f}, startColor},
-                     PolylineBatchVertex{Vector3{end, 0.0f}, endColor},
-                 },
-        false, thickness);
+    drawPathImpl(
+        std::vector<PolylineBatchVertex>{
+            PolylineBatchVertex{Vector3{start, 0.0f}, startColor},
+            PolylineBatchVertex{Vector3{end, 0.0f}, endColor},
+        },
+        false,
+        thickness);
 }
 
 void PolylineBatchImpl::drawLine(const Vector3& start, const Vector3& end, const Color& color, f32 thickness)
 {
-    drawPathImpl(std::vector<PolylineBatchVertex>{
-                     PolylineBatchVertex{start, color},
-                     PolylineBatchVertex{end, color},
-                 },
-        false, thickness);
+    drawPathImpl(
+        std::vector<PolylineBatchVertex>{
+            PolylineBatchVertex{start, color},
+            PolylineBatchVertex{end, color},
+        },
+        false,
+        thickness);
 }
 
 void PolylineBatchImpl::drawLine(const Vector3& start, const Vector3& end, const Color& startColor, const Color& endColor, f32 thickness)
 {
-    drawPathImpl(std::vector<PolylineBatchVertex>{
-                     PolylineBatchVertex{start, startColor},
-                     PolylineBatchVertex{end, endColor},
-                 },
-        false, thickness);
+    drawPathImpl(
+        std::vector<PolylineBatchVertex>{
+            PolylineBatchVertex{start, startColor},
+            PolylineBatchVertex{end, endColor},
+        },
+        false,
+        thickness);
 }
 
 void PolylineBatchImpl::drawRectangle(const Rect2D& sourceRect, const Color& color, f32 thickness)
@@ -677,8 +688,11 @@ void PolylineBatchImpl::drawRectangle(
     drawLine(rectVertices[3], rectVertices[0], color4, color1, thickness);
 }
 
-void PolylineBatchImpl::drawRectangle(const Matrix3x2& matrix,
-    const Rect2D& sourceRect, const Color& color, f32 thickness)
+void PolylineBatchImpl::drawRectangle(
+    const Matrix3x2& matrix,
+    const Rect2D& sourceRect,
+    const Color& color,
+    f32 thickness)
 {
     if (sourceRect.width <= 0 || sourceRect.height <= 0) {
         return;
@@ -795,15 +809,17 @@ void PolylineBatchImpl::drawSphere(
 
 void PolylineBatchImpl::drawTriangle(const Vector2& point1, const Vector2& point2, const Vector2& point3, const Color& color, f32 thickness)
 {
-    drawPathImpl(std::vector<PolylineBatchVertex>{
-                     PolylineBatchVertex{Vector3{point1, 0.0f}, color},
-                     PolylineBatchVertex{Vector3{point2, 0.0f}, color},
-                     PolylineBatchVertex{Vector3{point2, 0.0f}, color},
-                     PolylineBatchVertex{Vector3{point3, 0.0f}, color},
-                     PolylineBatchVertex{Vector3{point3, 0.0f}, color},
-                     PolylineBatchVertex{Vector3{point1, 0.0f}, color},
-                 },
-        false, thickness);
+    drawPathImpl(
+        std::vector<PolylineBatchVertex>{
+            PolylineBatchVertex{Vector3{point1, 0.0f}, color},
+            PolylineBatchVertex{Vector3{point2, 0.0f}, color},
+            PolylineBatchVertex{Vector3{point2, 0.0f}, color},
+            PolylineBatchVertex{Vector3{point3, 0.0f}, color},
+            PolylineBatchVertex{Vector3{point3, 0.0f}, color},
+            PolylineBatchVertex{Vector3{point1, 0.0f}, color},
+        },
+        false,
+        thickness);
 }
 
 void PolylineBatchImpl::drawTriangle(
@@ -811,15 +827,17 @@ void PolylineBatchImpl::drawTriangle(
     const Color& color1, const Color& color2, const Color& color3,
     f32 thickness)
 {
-    drawPathImpl(std::vector<PolylineBatchVertex>{
-                     PolylineBatchVertex{Vector3{point1, 0.0f}, color1},
-                     PolylineBatchVertex{Vector3{point2, 0.0f}, color2},
-                     PolylineBatchVertex{Vector3{point2, 0.0f}, color2},
-                     PolylineBatchVertex{Vector3{point3, 0.0f}, color3},
-                     PolylineBatchVertex{Vector3{point3, 0.0f}, color3},
-                     PolylineBatchVertex{Vector3{point1, 0.0f}, color1},
-                 },
-        false, thickness);
+    drawPathImpl(
+        std::vector<PolylineBatchVertex>{
+            PolylineBatchVertex{Vector3{point1, 0.0f}, color1},
+            PolylineBatchVertex{Vector3{point2, 0.0f}, color2},
+            PolylineBatchVertex{Vector3{point2, 0.0f}, color2},
+            PolylineBatchVertex{Vector3{point3, 0.0f}, color3},
+            PolylineBatchVertex{Vector3{point3, 0.0f}, color3},
+            PolylineBatchVertex{Vector3{point1, 0.0f}, color1},
+        },
+        false,
+        thickness);
 }
 
 } // namespace

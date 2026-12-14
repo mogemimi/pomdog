@@ -103,7 +103,8 @@ SamplerStateGL4::initialize(const SamplerDesc& descriptor) noexcept
         GLfloat deviceMaxAnisotropy = 1.0f;
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &deviceMaxAnisotropy);
 
-        deviceMaxAnisotropy = std::min(deviceMaxAnisotropy,
+        deviceMaxAnisotropy = std::min(
+            deviceMaxAnisotropy,
             static_cast<decltype(deviceMaxAnisotropy)>(descriptor.maxAnisotropy));
 
         glSamplerParameterf(samplerObject_->value, GL_TEXTURE_MAX_ANISOTROPY_EXT, deviceMaxAnisotropy);

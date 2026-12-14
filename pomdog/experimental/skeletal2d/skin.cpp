@@ -23,8 +23,9 @@ const std::vector<RigidSlot>& Skin::getSlots() const
 
 u16 Skin::findSlotIndexByID(u32 hashID) const
 {
-    auto iter = std::find_if(std::begin(slots_), std::end(slots_),
-        [&hashID](const RigidSlot& slot) { return slot.hashID == hashID; });
+    auto iter = std::find_if(std::begin(slots_), std::end(slots_), [&hashID](const RigidSlot& slot) {
+        return slot.hashID == hashID;
+    });
     POMDOG_ASSERT(iter != std::end(slots_));
     auto slotIndex = std::distance(std::begin(slots_), iter);
     POMDOG_ASSERT(slotIndex >= 0);
@@ -34,8 +35,9 @@ u16 Skin::findSlotIndexByID(u32 hashID) const
 
 u16 Skin::findSlotIndexByID(u32 hashID)
 {
-    auto iter = std::find_if(std::begin(slots_), std::end(slots_),
-        [&hashID](const RigidSlot& slot) { return slot.hashID == hashID; });
+    auto iter = std::find_if(std::begin(slots_), std::end(slots_), [&hashID](const RigidSlot& slot) {
+        return slot.hashID == hashID;
+    });
     POMDOG_ASSERT(iter != std::end(slots_));
     const auto slotIndex = std::distance(std::begin(slots_), iter);
     POMDOG_ASSERT(slotIndex >= 0);

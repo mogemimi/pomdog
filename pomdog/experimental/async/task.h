@@ -525,7 +525,8 @@ auto Task<TResult>::then(const TFunction& continuation) const
     using TContinuationResult = detail::TaskResultOf<TFunction>;
     TaskCompletionSource<TContinuationResult> tcs;
 
-    detail::TaskImpl::scheduleContinuation(*this,
+    detail::TaskImpl::scheduleContinuation(
+        *this,
         [antecedent = body, continuation, tcs] {
             POMDOG_ASSERT(antecedent);
             POMDOG_ASSERT(antecedent->isDone());
@@ -555,7 +556,8 @@ Task<void> Task<TResult>::Catch(const TFunction& func) const
     using TException = detail::ArgumentOf<TFunction>;
     TaskCompletionSource<void> tcs;
 
-    detail::TaskImpl::scheduleContinuation(*this,
+    detail::TaskImpl::scheduleContinuation(
+        *this,
         [antecedent = body, onRejection = func, tcs] {
             POMDOG_ASSERT(antecedent);
             POMDOG_ASSERT(antecedent->isDone());
@@ -578,7 +580,8 @@ auto Task<TResult>::continueWith(const TFunction& continuation) const
     using TContinuationResult = detail::TaskResultOf<TFunction>;
     TaskCompletionSource<TContinuationResult> tcs;
 
-    detail::TaskImpl::scheduleContinuation(*this,
+    detail::TaskImpl::scheduleContinuation(
+        *this,
         [antecedent = *this, continuation, tcs] {
             POMDOG_ASSERT(antecedent.body);
             POMDOG_ASSERT(antecedent.body->isDone());

@@ -354,8 +354,14 @@ buildAttributes(const ShaderProgramGL4& shaderProgram) noexcept
         std::vector<GLchar> name(static_cast<std::size_t>(maxAttributeLength) + 1, '\0');
 
         // Get attribute variable
-        glGetActiveAttrib(shaderProgram.value, i, maxAttributeLength, nullptr,
-            &attributeVariableArraySize, &attributeClass, name.data());
+        glGetActiveAttrib(
+            shaderProgram.value,
+            i,
+            maxAttributeLength,
+            nullptr,
+            &attributeVariableArraySize,
+            &attributeClass,
+            name.data());
 
         // Get attribute location
         auto attributeLocation = glGetAttribLocation(shaderProgram.value, name.data());

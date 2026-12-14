@@ -34,7 +34,9 @@ public:
     [[nodiscard]] T
     compute(random::Xoroshiro128StarStar& random) const
     {
-        return detail::particles::ParticleCurveLerp<T>()(min_, max_,
+        return detail::particles::ParticleCurveLerp<T>()(
+            min_,
+            max_,
             std::generate_canonical<f32, std::numeric_limits<f32>::digits>(random));
     }
 

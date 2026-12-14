@@ -37,7 +37,7 @@ findDifference(std::string_view before, std::string_view after) noexcept
     }
     while ((prefix > 0) &&
            (((prefix < before.size()) && isContinuationByte(before[prefix])) ||
-               ((prefix < after.size()) && isContinuationByte(after[prefix])))) {
+            ((prefix < after.size()) && isContinuationByte(after[prefix])))) {
         --prefix;
     }
 

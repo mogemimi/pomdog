@@ -59,7 +59,8 @@ void IndexBuffer::setData(const void* source, u32 elementCountIn)
     POMDOG_ASSERT(bufferUsage_ != BufferUsage::Immutable);
     nativeBuffer_->setData(
         0,
-        std::span<const u8>{reinterpret_cast<const u8*>(source),
+        std::span<const u8>{
+            reinterpret_cast<const u8*>(source),
             detail::BufferHelper::toIndexElementOffsetBytes(elementSize_) * elementCountIn});
 }
 
@@ -75,7 +76,8 @@ void IndexBuffer::setData(
     POMDOG_ASSERT(bufferUsage_ != BufferUsage::Immutable);
     nativeBuffer_->setData(
         offsetInBytes,
-        std::span<const u8>{reinterpret_cast<const u8*>(source),
+        std::span<const u8>{
+            reinterpret_cast<const u8*>(source),
             detail::BufferHelper::toIndexElementOffsetBytes(elementSize_) * elementCountIn});
 }
 

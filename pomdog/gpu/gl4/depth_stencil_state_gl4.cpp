@@ -127,23 +127,27 @@ void DepthStencilStateGL4::applyStencilTest()
 #endif
 
     // ClockwiseFace:
-    glStencilFuncSeparate(GL_FRONT,
+    glStencilFuncSeparate(
+        GL_FRONT,
         clockwiseFace_.stencilFunction.value,
         referenceStencil_,
         stencilMask_);
 
-    glStencilOpSeparate(GL_FRONT,
+    glStencilOpSeparate(
+        GL_FRONT,
         clockwiseFace_.stencilFail.value,
         clockwiseFace_.stencilDepthBufferFail.value,
         clockwiseFace_.stencilPass.value);
 
     // CounterClockwiseFace:
-    glStencilFuncSeparate(GL_BACK,
+    glStencilFuncSeparate(
+        GL_BACK,
         counterClockwiseFace_.stencilFunction.value,
         referenceStencil_,
         stencilMask_);
 
-    glStencilOpSeparate(GL_BACK,
+    glStencilOpSeparate(
+        GL_BACK,
         counterClockwiseFace_.stencilFail.value,
         counterClockwiseFace_.stencilDepthBufferFail.value,
         counterClockwiseFace_.stencilPass.value);

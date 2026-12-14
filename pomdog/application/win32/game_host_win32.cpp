@@ -374,7 +374,8 @@ CreateGraphicsDeviceDirect3D11(
     auto dxgiFactory = std::get<0>(graphicsDevice->getDXGIFactory());
 
     auto graphicsContext = std::make_shared<GraphicsContextDirect3D11>();
-    if (auto err = graphicsContext->initialize(window->getNativeWindowHandle(),
+    if (auto err = graphicsContext->initialize(
+            window->getNativeWindowHandle(),
             dxgiFactory,
             device,
             presentationParameters);

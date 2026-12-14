@@ -171,7 +171,8 @@ void ParticleSystem::simulate(
             const auto normalizedTime = 1.0f - particle.timeToLive * invertedLifetime;
 
             POMDOG_ASSERT(clip_->colorOverLifetime);
-            particle.color = math::multiply(particle.startColor,
+            particle.color = math::multiply(
+                particle.startColor,
                 clip_->colorOverLifetime->compute(normalizedTime, particle.colorVariance));
 
             // Rotation

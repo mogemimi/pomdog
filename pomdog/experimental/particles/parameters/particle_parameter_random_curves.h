@@ -35,7 +35,8 @@ public:
     [[nodiscard]] T
     compute(f32 normalizedTime, random::Xoroshiro128StarStar& random) const override
     {
-        return compute(normalizedTime,
+        return compute(
+            normalizedTime,
             std::generate_canonical<f32, std::numeric_limits<f32>::digits>(random));
     }
 

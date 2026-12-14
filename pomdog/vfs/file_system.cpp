@@ -128,8 +128,9 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
 
         if (!options.overlayFS) {
-            auto it = std::find_if(mounts_.begin(), mounts_.end(),
-                [&](const MountEntry& e) { return e.virtualPath == virtualPath; });
+            auto it = std::find_if(mounts_.begin(), mounts_.end(), [&](const MountEntry& e) {
+                return e.virtualPath == virtualPath;
+            });
 
             if (it != mounts_.end()) {
                 return errors::make("mount point conflicts with existing mount: " + virtualPath);
@@ -152,8 +153,9 @@ public:
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        auto it = std::find_if(mounts_.begin(), mounts_.end(),
-            [&](const MountEntry& e) { return e.virtualPath == virtualPath; });
+        auto it = std::find_if(mounts_.begin(), mounts_.end(), [&](const MountEntry& e) {
+            return e.virtualPath == virtualPath;
+        });
 
         if (it == mounts_.end()) {
             return errors::make("mount point not found: " + virtualPath);

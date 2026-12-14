@@ -173,7 +173,8 @@ void BeamSystem::update(const Duration& frameDuration, const Vector2& emitterPos
         emissionTimer_ += frameDuration;
 
         POMDOG_ASSERT(emitter.emissionRate > 0);
-        auto emissionInterval = std::max(std::numeric_limits<Duration>::epsilon(),
+        auto emissionInterval = std::max(
+            std::numeric_limits<Duration>::epsilon(),
             Duration(1) / emitter.emissionRate);
 
         POMDOG_ASSERT(emissionInterval.count() > 0);

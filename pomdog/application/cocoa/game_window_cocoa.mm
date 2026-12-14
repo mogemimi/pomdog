@@ -209,7 +209,7 @@ public:
 
         // NOTE: Enable native macOS fullscreen capability.
         [nativeWindow_ setCollectionBehavior:
-                [nativeWindow_ collectionBehavior] | NSWindowCollectionBehaviorFullScreenPrimary];
+                           [nativeWindow_ collectionBehavior] | NSWindowCollectionBehaviorFullScreenPrimary];
 
         return nullptr;
     }

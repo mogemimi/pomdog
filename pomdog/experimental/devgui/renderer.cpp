@@ -79,7 +79,8 @@ void fillAntialiasedRoundedRect(
     f32 left, f32 bottom, f32 width, f32 height, f32 radius,
     const Color& color, f32 fringeWidth, f32 pixelRatio)
 {
-    detail::drawAntialiasedRoundedRect(left, bottom, width, height, radius, color, fringeWidth, pixelRatio,
+    detail::drawAntialiasedRoundedRect(
+        left, bottom, width, height, radius, color, fringeWidth, pixelRatio,
         [&batch](const Vector2& a, const Vector2& b, const Vector2& c, const Color& ca, const Color& cb, const Color& cc) {
             batch.drawTriangle(a, b, c, ca, cb, cc);
         });

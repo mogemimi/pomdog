@@ -548,7 +548,8 @@ clamp(const Quaternion& source, const Quaternion& min, const Quaternion& max) no
 [[nodiscard]] Quaternion
 saturate(const Quaternion& source) noexcept
 {
-    return math::clamp(source,
+    return math::clamp(
+        source,
         Quaternion{0.0f, 0.0f, 0.0f, 0.0f},
         Quaternion{1.0f, 1.0f, 1.0f, 1.0f});
 }
