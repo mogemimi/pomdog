@@ -795,9 +795,9 @@ TEST_CASE("Matrix4x4::createFromQuaternion")
         requireElements(
             Matrix4x4::createFromQuaternion(Quaternion{0.0f, 0.0f, 0.0f, 1.0f}),
             {{1.0f, 0.0f, 0.0f, 0.0f,
-                0.0f, 1.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 1.0f, 0.0f,
-                0.0f, 0.0f, 0.0f, 1.0f}});
+              0.0f, 1.0f, 0.0f, 0.0f,
+              0.0f, 0.0f, 1.0f, 0.0f,
+              0.0f, 0.0f, 0.0f, 1.0f}});
     }
     SUBCASE("every element")
     {
@@ -806,9 +806,9 @@ TEST_CASE("Matrix4x4::createFromQuaternion")
         requireElements(
             Matrix4x4::createFromQuaternion(Quaternion{3.0f, -4.0f, 5.0f, 6.0f}),
             {{-81.0f, 36.0f, 78.0f, 0.0f,
-                -84.0f, -67.0f, -4.0f, 0.0f,
-                -18.0f, -76.0f, -49.0f, 0.0f,
-                0.0f, 0.0f, 0.0f, 1.0f}});
+              -84.0f, -67.0f, -4.0f, 0.0f,
+              -18.0f, -76.0f, -49.0f, 0.0f,
+              0.0f, 0.0f, 0.0f, 1.0f}});
     }
     SUBCASE("rotation around an axis")
     {
@@ -851,18 +851,18 @@ TEST_CASE("Matrix4x4::createLookAtLH and createLookAtRH")
         requireElements(
             Matrix4x4::createLookAtLH(eye, at, up),
             {{0.0f, 0.0f, 1.0f, 0.0f,
-                1.0f, 0.0f, 0.0f, 0.0f,
-                0.0f, 1.0f, 0.0f, 0.0f,
-                -2.0f, -3.0f, -1.0f, 1.0f}});
+              1.0f, 0.0f, 0.0f, 0.0f,
+              0.0f, 1.0f, 0.0f, 0.0f,
+              -2.0f, -3.0f, -1.0f, 1.0f}});
     }
     SUBCASE("createLookAtRH")
     {
         requireElements(
             Matrix4x4::createLookAtRH(eye, at, up),
             {{0.0f, 0.0f, -1.0f, 0.0f,
-                -1.0f, 0.0f, 0.0f, 0.0f,
-                0.0f, 1.0f, 0.0f, 0.0f,
-                2.0f, -3.0f, 1.0f, 1.0f}});
+              -1.0f, 0.0f, 0.0f, 0.0f,
+              0.0f, 1.0f, 0.0f, 0.0f,
+              2.0f, -3.0f, 1.0f, 1.0f}});
     }
     SUBCASE("matches the vector functions")
     {
@@ -872,10 +872,27 @@ TEST_CASE("Matrix4x4::createLookAtLH and createLookAtRH")
         const auto xaxis = pomdog::math::normalize(pomdog::math::cross(Vector3::createUnitY(), zaxis));
         const auto yaxis = pomdog::math::cross(zaxis, xaxis);
         const auto view = Matrix4x4::createLookAtLH(general, target, Vector3::createUnitY());
-        const std::array<f32, 16> expected = {{xaxis.x, yaxis.x, zaxis.x, 0.0f,
-            xaxis.y, yaxis.y, zaxis.y, 0.0f,
-            xaxis.z, yaxis.z, zaxis.z, 0.0f,
-            -pomdog::math::dot(xaxis, general), -pomdog::math::dot(yaxis, general), -pomdog::math::dot(zaxis, general), 1.0f}};
+        const std::array<f32, 16> expected = {{
+            xaxis.x,
+            yaxis.x,
+            zaxis.x,
+            0.0f,
+
+            xaxis.y,
+            yaxis.y,
+            zaxis.y,
+            0.0f,
+
+            xaxis.z,
+            yaxis.z,
+            zaxis.z,
+            0.0f,
+
+            -pomdog::math::dot(xaxis, general),
+            -pomdog::math::dot(yaxis, general),
+            -pomdog::math::dot(zaxis, general),
+            1.0f,
+        }};
         for (i32 row = 0; row < 4; ++row) {
             for (i32 column = 0; column < 4; ++column) {
                 CAPTURE(row);

@@ -257,8 +257,11 @@ NSString* generateVertexSource(const Interface& fragment, Random& r)
         [s appendFormat:@"    out.m%zu = %s(", k, p.type.c_str()];
         for (int c = 0; c < p.components; ++c) {
             if (p.scalar == Scalar::Float) {
-                [s appendFormat:@"%suv.x * %.6f + uv.y * %.6f + %.6f", c > 0 ? ", " : "",
-                    signedRandom(r), signedRandom(r), unitRandom(r)];
+                [s appendFormat:@"%suv.x * %.6f + uv.y * %.6f + %.6f",
+                                c > 0 ? ", " : "",
+                                signedRandom(r),
+                                signedRandom(r),
+                                unitRandom(r)];
             }
             else {
                 [s appendFormat:@"%s%u", c > 0 ? ", " : "", smallRandom(r)];
@@ -305,8 +308,12 @@ NSString* generateCaptureSource(const Interface& vertex, int& targetCount)
     }
     [s appendString:@"};\n\nfragment Out generated_ps(In in [[stage_in]])\n{\n    Out out;\n"];
     for (int t = 0; t < targetCount; ++t) {
-        [s appendFormat:@"    out.c%d = float4(%@, %@, %@, %@);\n", t, components[4 * t], components[4 * t + 1],
-            components[4 * t + 2], components[4 * t + 3]];
+        [s appendFormat:@"    out.c%d = float4(%@, %@, %@, %@);\n",
+                        t,
+                        components[4 * t],
+                        components[4 * t + 1],
+                        components[4 * t + 2],
+                        components[4 * t + 3]];
     }
     [s appendString:@"    return out;\n}\n"];
     return s;
@@ -475,9 +482,16 @@ bool addBindings(id<MTLDevice> device, NSArray<id<MTLBinding>>* list, int stage,
     return true;
 }
 
-id<MTLRenderPipelineState> makePipeline(id<MTLDevice> device, id<MTLFunction> vertex, id<MTLFunction> fragment,
-    MTLVertexDescriptor* vertexDescriptor, const std::vector<Target>& targets,
-    MTLAutoreleasedRenderPipelineReflection* reflection, const char* label, Outcome& outcome)
+id<MTLRenderPipelineState>
+makePipeline(
+    id<MTLDevice> device,
+    id<MTLFunction> vertex,
+    id<MTLFunction> fragment,
+    MTLVertexDescriptor* vertexDescriptor,
+    const std::vector<Target>& targets,
+    MTLAutoreleasedRenderPipelineReflection* reflection,
+    const char* label,
+    Outcome& outcome)
 {
     MTLRenderPipelineDescriptor* descriptor = [MTLRenderPipelineDescriptor new];
     descriptor.vertexFunction = vertex;
@@ -505,8 +519,15 @@ id<MTLRenderPipelineState> makePipeline(id<MTLDevice> device, id<MTLFunction> ve
 
 // render draws vertexCount vertices and returns the pixels of every render
 // target, one target after another.
-NSData* render(id<MTLCommandQueue> queue, id<MTLRenderPipelineState> state, const std::vector<Target>& targets,
-    const Bindings& b, id<MTLBuffer> vertices, NSUInteger vertexCount, Outcome& outcome)
+NSData*
+render(
+    id<MTLCommandQueue> queue,
+    id<MTLRenderPipelineState> state,
+    const std::vector<Target>& targets,
+    const Bindings& b,
+    id<MTLBuffer> vertices,
+    NSUInteger vertexCount,
+    Outcome& outcome)
 {
     id<MTLDevice> device = queue.device;
     MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -712,8 +733,12 @@ bool vertexFormat(MTLDataType type, MTLVertexFormat& format, int& size)
 
 // verifyVertex draws random triangles with both vertex functions and a
 // generated fragment function that writes their outputs.
-void verifyVertex(id<MTLCommandQueue> queue, id<MTLFunction> reference, id<MTLFunction> candidate,
-    const Interface& interface, Outcome& outcome)
+void verifyVertex(
+    id<MTLCommandQueue> queue,
+    id<MTLFunction> reference,
+    id<MTLFunction> candidate,
+    const Interface& interface,
+    Outcome& outcome)
 {
     id<MTLDevice> device = queue.device;
     int targetCount = 0;
@@ -835,8 +860,12 @@ void verifyVertex(id<MTLCommandQueue> queue, id<MTLFunction> reference, id<MTLFu
 
 // verifyFragment draws a full-screen triangle with both fragment functions
 // and a generated vertex function.
-void verifyFragment(id<MTLCommandQueue> queue, id<MTLFunction> reference, id<MTLFunction> candidate,
-    const Interface& interface, Outcome& outcome)
+void verifyFragment(
+    id<MTLCommandQueue> queue,
+    id<MTLFunction> reference,
+    id<MTLFunction> candidate,
+    const Interface& interface,
+    Outcome& outcome)
 {
     id<MTLDevice> device = queue.device;
     std::vector<Target> targets(maxTargets);

@@ -134,26 +134,26 @@ BasicEffectTest::initialize(const std::shared_ptr<GameHost>& /*gameHost*/)
     }
     {
         // NOTE: Create index buffer
-        std::array<std::uint16_t, 30> indices = {{// NOTE: index data for a cube
-            // top
-            3, 1, 0,
-            2, 1, 3,
+        std::array<std::uint16_t, 30> indices =
+            {{// top
+              3, 1, 0,
+              2, 1, 3,
 
-            // left
-            7, 5, 4,
-            6, 5, 7,
+              // left
+              7, 5, 4,
+              6, 5, 7,
 
-            // right
-            10, 8, 9,
-            11, 8, 10,
+              // right
+              10, 8, 9,
+              11, 8, 10,
 
-            // front
-            15, 13, 12,
-            14, 13, 15,
+              // front
+              15, 13, 12,
+              14, 13, 15,
 
-            // back
-            18, 16, 17,
-            19, 16, 18}};
+              // back
+              18, 16, 17,
+              19, 16, 18}};
 
         if (auto [indexBuffer, err] = graphicsDevice_->createIndexBuffer(
                 gpu::IndexFormat::UInt16,

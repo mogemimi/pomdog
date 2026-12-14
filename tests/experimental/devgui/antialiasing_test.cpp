@@ -80,8 +80,8 @@ sampleCoverage(const std::vector<Triangle>& triangles, const Vector2& point) noe
         }
         const auto alpha =
             (e1 * static_cast<f32>(triangle.colors[indexes[0]].a) +
-                e2 * static_cast<f32>(triangle.colors[indexes[1]].a) +
-                e0 * static_cast<f32>(triangle.colors[indexes[2]].a)) /
+             e2 * static_cast<f32>(triangle.colors[indexes[1]].a) +
+             e0 * static_cast<f32>(triangle.colors[indexes[2]].a)) /
             (area * 255.0f);
         if (alpha > 0.00001f) {
             coverage.alpha += alpha;
@@ -95,7 +95,8 @@ sampleCoverage(const std::vector<Triangle>& triangles, const Vector2& point) noe
 fillConvex(std::span<const Vector2> points, const Color& color, f32 fringeWidth)
 {
     std::vector<Triangle> triangles;
-    drawAntialiasedConvex(points, color, fringeWidth,
+    drawAntialiasedConvex(
+        points, color, fringeWidth,
         [&](const Vector2& p0, const Vector2& p1, const Vector2& p2, const Color& c0, const Color& c1, const Color& c2) {
             triangles.push_back(Triangle{{p0, p1, p2}, {c0, c1, c2}});
         });
@@ -106,7 +107,8 @@ fillConvex(std::span<const Vector2> points, const Color& color, f32 fringeWidth)
 strokePolyline(std::span<const Vector2> points, const Color& color, f32 thickness, f32 fringeWidth)
 {
     std::vector<Triangle> triangles;
-    drawAntialiasedPolyline(points, color, thickness, fringeWidth,
+    drawAntialiasedPolyline(
+        points, color, thickness, fringeWidth,
         [&](const Vector2& p0, const Vector2& p1, const Vector2& p2, const Color& c0, const Color& c1, const Color& c2) {
             triangles.push_back(Triangle{{p0, p1, p2}, {c0, c1, c2}});
         });
@@ -117,7 +119,8 @@ strokePolyline(std::span<const Vector2> points, const Color& color, f32 thicknes
 fillRoundedRect(f32 width, f32 height, f32 radius, const Color& color, f32 fringeWidth, f32 pixelRatio)
 {
     std::vector<Triangle> triangles;
-    drawAntialiasedRoundedRect(0.0f, 0.0f, width, height, radius, color, fringeWidth, pixelRatio,
+    drawAntialiasedRoundedRect(
+        0.0f, 0.0f, width, height, radius, color, fringeWidth, pixelRatio,
         [&](const Vector2& p0, const Vector2& p1, const Vector2& p2, const Color& c0, const Color& c1, const Color& c2) {
             triangles.push_back(Triangle{{p0, p1, p2}, {c0, c1, c2}});
         });
@@ -152,7 +155,12 @@ void checkSingleCoverage(const std::vector<Triangle>& triangles, const Vector2& 
 
 TEST_CASE("devgui::detail::drawAntialiasedConvex")
 {
-    const auto points = std::array<Vector2, 4>{Vector2{0.0f, 0.0f}, Vector2{8.0f, 0.0f}, Vector2{8.0f, 8.0f}, Vector2{0.0f, 8.0f}};
+    const auto points = std::array<Vector2, 4>{
+        Vector2{0.0f, 0.0f},
+        Vector2{8.0f, 0.0f},
+        Vector2{8.0f, 8.0f},
+        Vector2{0.0f, 8.0f},
+    };
     const auto color = Color{37, 127, 213, 173};
     const auto opacity = static_cast<f32>(color.a) / 255.0f;
 
@@ -160,7 +168,12 @@ TEST_CASE("devgui::detail::drawAntialiasedConvex")
     {
         const auto triangles = fillConvex(points, color, 1.0f);
         REQUIRE_FALSE(triangles.empty());
-        for (const auto& point : std::array<Vector2, 4>{Vector2{4.0f, 4.0f}, Vector2{2.0f, 2.0f}, Vector2{6.0f, 6.0f}, Vector2{2.25f, 5.75f}}) {
+        for (const auto& point : std::array<Vector2, 4>{
+                 Vector2{4.0f, 4.0f},
+                 Vector2{2.0f, 2.0f},
+                 Vector2{6.0f, 6.0f},
+                 Vector2{2.25f, 5.75f},
+             }) {
             const auto coverage = sampleCoverage(triangles, point);
             REQUIRE(coverage.count == 1);
             REQUIRE(coverage.alpha == doctest::Approx(opacity));
@@ -210,7 +223,12 @@ TEST_CASE("devgui::detail::drawAntialiasedConvex")
     }
     SUBCASE("subpixel silhouettes fade while retaining the smoothing band")
     {
-        const auto small = std::array<Vector2, 4>{Vector2{0.0f, 0.0f}, Vector2{0.25f, 0.0f}, Vector2{0.25f, 0.25f}, Vector2{0.0f, 0.25f}};
+        const auto small = std::array<Vector2, 4>{
+            Vector2{0.0f, 0.0f},
+            Vector2{0.25f, 0.0f},
+            Vector2{0.25f, 0.25f},
+            Vector2{0.0f, 0.25f},
+        };
         const auto triangles = fillConvex(small, color, 1.0f);
         const auto center = sampleCoverage(triangles, Vector2{0.125f, 0.125f});
         REQUIRE(center.count == 1);
@@ -221,7 +239,13 @@ TEST_CASE("devgui::detail::drawAntialiasedConvex")
     }
     SUBCASE("a disappearing bevel edge leaves a convex core and one fringe")
     {
-        const auto bevel = std::array<Vector2, 5>{Vector2{0.0f, 0.0f}, Vector2{10.0f, 0.0f}, Vector2{10.0f, 10.0f}, Vector2{0.1f, 10.0f}, Vector2{0.0f, 9.9f}};
+        const auto bevel = std::array<Vector2, 5>{
+            Vector2{0.0f, 0.0f},
+            Vector2{10.0f, 0.0f},
+            Vector2{10.0f, 10.0f},
+            Vector2{0.1f, 10.0f},
+            Vector2{0.0f, 9.9f},
+        };
         const auto triangles = fillConvex(bevel, color, 1.0f);
         REQUIRE(sampleCoverage(triangles, Vector2{5.0f, 5.0f}).alpha == doctest::Approx(opacity));
         const auto formerOverlap = sampleCoverage(triangles, Vector2{0.318425f, 9.001575f});
@@ -242,7 +266,14 @@ TEST_CASE("devgui::detail::drawAntialiasedConvex")
     }
     SUBCASE("a narrow convex capsule can collapse its core to a line")
     {
-        const auto capsule = std::array<Vector2, 6>{Vector2{0.5f, 0.0f}, Vector2{1.0f, 0.5f}, Vector2{1.0f, 9.5f}, Vector2{0.5f, 10.0f}, Vector2{0.0f, 9.5f}, Vector2{0.0f, 0.5f}};
+        const auto capsule = std::array<Vector2, 6>{
+            Vector2{0.5f, 0.0f},
+            Vector2{1.0f, 0.5f},
+            Vector2{1.0f, 9.5f},
+            Vector2{0.5f, 10.0f},
+            Vector2{0.0f, 9.5f},
+            Vector2{0.0f, 0.5f},
+        };
         const auto triangles = fillConvex(capsule, color, 1.0f);
         REQUIRE_FALSE(triangles.empty());
         checkSingleCoverage(triangles, Vector2{-0.6f, -0.6f}, Vector2{2.2f, 11.2f}, opacity);

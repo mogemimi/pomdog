@@ -94,10 +94,11 @@ TEST_CASE("QueuedScheduler")
 
         auto timeSource = std::make_shared<MockTimeSource>();
         auto scheduler = std::make_shared<QueuedScheduler>(timeSource);
-        scheduler->schedule([&] {
-            output.push_back("ok");
-            scheduler->schedule([&] { output.push_back("hello"); });
-        },
+        scheduler->schedule(
+            [&] {
+                output.push_back("ok");
+                scheduler->schedule([&] { output.push_back("hello"); });
+            },
             std::chrono::milliseconds(200));
 
         auto wait = [&](std::chrono::milliseconds millis) {
@@ -121,12 +122,13 @@ TEST_CASE("QueuedScheduler")
 
         auto timeSource = std::make_shared<MockTimeSource>();
         auto scheduler = std::make_shared<QueuedScheduler>(timeSource);
-        scheduler->schedule([&] {
-            output.push_back("ok");
-            scheduler->schedule(
-                [&] { output.push_back("hello"); },
-                std::chrono::milliseconds(30));
-        },
+        scheduler->schedule(
+            [&] {
+                output.push_back("ok");
+                scheduler->schedule(
+                    [&] { output.push_back("hello"); },
+                    std::chrono::milliseconds(30));
+            },
             std::chrono::milliseconds(20));
 
         auto wait = [&](std::chrono::milliseconds millis) {

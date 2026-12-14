@@ -431,8 +431,8 @@ TEST_CASE("Matrix3x3::createFromQuaternion")
         requireElements(
             Matrix3x3::createFromQuaternion(Quaternion{0.0f, 0.0f, 0.0f, 1.0f}),
             {{1.0f, 0.0f, 0.0f,
-                0.0f, 1.0f, 0.0f,
-                0.0f, 0.0f, 1.0f}});
+              0.0f, 1.0f, 0.0f,
+              0.0f, 0.0f, 1.0f}});
     }
     SUBCASE("every element")
     {
@@ -441,8 +441,8 @@ TEST_CASE("Matrix3x3::createFromQuaternion")
         requireElements(
             Matrix3x3::createFromQuaternion(Quaternion{3.0f, -4.0f, 5.0f, 6.0f}),
             {{-81.0f, 36.0f, 78.0f,
-                -84.0f, -67.0f, -4.0f,
-                -18.0f, -76.0f, -49.0f}});
+              -84.0f, -67.0f, -4.0f,
+              -18.0f, -76.0f, -49.0f}});
     }
     SUBCASE("rotation around an axis")
     {

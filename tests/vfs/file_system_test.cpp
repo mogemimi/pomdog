@@ -436,8 +436,8 @@ TEST_CASE("VFS.VolumeErrors")
     {
         auto [writeCtx, createErr] = pomdog::vfs::create();
         REQUIRE(createErr == nullptr);
-        REQUIRE(pomdog::vfs::mount(writeCtx, "/data", std::make_shared<BrokenVolume>(),
-                    {.hashKeyLookup = true}) == nullptr);
+        REQUIRE(pomdog::vfs::mount(
+                    writeCtx, "/data", std::make_shared<BrokenVolume>(), {.hashKeyLookup = true}) == nullptr);
 
         FileMode mode;
         mode.write = true;
@@ -446,8 +446,8 @@ TEST_CASE("VFS.VolumeErrors")
         REQUIRE(isBrokenVolumeError(openErr));
         REQUIRE_FALSE(pomdog::vfs::isNotFound(openErr));
 
-        auto [hashFile, hashErr] = pomdog::vfs::open(writeCtx,
-            pomdog::computeStringHash64("/data"), pomdog::computeStringHash64(fileName), mode);
+        auto [hashFile, hashErr] = pomdog::vfs::open(
+            writeCtx, pomdog::computeStringHash64("/data"), pomdog::computeStringHash64(fileName), mode);
         REQUIRE(hashFile == nullptr);
         REQUIRE(isBrokenVolumeError(hashErr));
         REQUIRE_FALSE(pomdog::vfs::isNotFound(hashErr));
@@ -705,8 +705,12 @@ TEST_CASE("VFS.FileMode")
     }
     SUBCASE("rejects modifiers without write access and modes without access")
     {
-        for (const auto mode : {FileMode{}, FileMode{.read = true, .create = true},
-                 FileMode{.read = true, .append = true}, FileMode{.read = true, .truncate = true}}) {
+        for (const auto mode : {
+                 FileMode{},
+                 FileMode{.read = true, .create = true},
+                 FileMode{.read = true, .append = true},
+                 FileMode{.read = true, .truncate = true},
+             }) {
             auto [file, err] = pomdog::vfs::open(ctx, "/data/missing.txt", mode);
             REQUIRE(file == nullptr);
             REQUIRE(err != nullptr);
@@ -718,15 +722,19 @@ TEST_CASE("VFS.FileMode")
         directory.writeFile("readonly.txt", "ABC");
         auto [readCtx, readCreateErr] = pomdog::vfs::create();
         REQUIRE(readCreateErr == nullptr);
-        REQUIRE(pomdog::vfs::mount(readCtx, "/data", directory.path(),
-                    {.readOnly = true, .hashKeyLookup = true}) == nullptr);
-        for (const auto mode : {FileMode{.write = true}, FileMode{.read = true, .create = true},
-                 FileMode{.read = true, .append = true}, FileMode{.read = true, .truncate = true}}) {
+        REQUIRE(pomdog::vfs::mount(
+                    readCtx, "/data", directory.path(), {.readOnly = true, .hashKeyLookup = true}) == nullptr);
+        for (const auto mode : {
+                 FileMode{.write = true},
+                 FileMode{.read = true, .create = true},
+                 FileMode{.read = true, .append = true},
+                 FileMode{.read = true, .truncate = true},
+             }) {
             auto [file, err] = pomdog::vfs::open(readCtx, "/data/readonly.txt", mode);
             REQUIRE(file == nullptr);
             REQUIRE(err != nullptr);
-            auto [hashFile, hashErr] = pomdog::vfs::open(readCtx,
-                pomdog::computeStringHash64("/data"), pomdog::computeStringHash64("readonly.txt"), mode);
+            auto [hashFile, hashErr] = pomdog::vfs::open(
+                readCtx, pomdog::computeStringHash64("/data"), pomdog::computeStringHash64("readonly.txt"), mode);
             REQUIRE(hashFile == nullptr);
             REQUIRE(hashErr != nullptr);
         }

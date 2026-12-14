@@ -22,9 +22,10 @@ TEST_CASE("ImmediateScheduler")
         auto scheduler = std::make_shared<ImmediateScheduler>();
         bool executed = false;
 
-        scheduler->schedule([&executed]() {
-            executed = true;
-        },
+        scheduler->schedule(
+            [&executed]() {
+                executed = true;
+            },
             Duration::zero());
 
         REQUIRE(executed);

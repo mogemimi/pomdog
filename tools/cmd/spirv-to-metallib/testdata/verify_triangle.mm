@@ -148,9 +148,14 @@ int main(int argc, const char* argv[])
         if (reference != generated) {
             for (size_t i = 0; i < imageBytes; ++i) {
                 if (reference[i] != generated[i]) {
-                    std::fprintf(stderr, "pixel (%zu, %zu) channel %zu: expected %u, got %u\n",
-                        i / pixelSize % imageSize, i / pixelSize / imageSize, i % pixelSize,
-                        reference[i], generated[i]);
+                    std::fprintf(
+                        stderr,
+                        "pixel (%zu, %zu) channel %zu: expected %u, got %u\n",
+                        i / pixelSize % imageSize,
+                        i / pixelSize / imageSize,
+                        i % pixelSize,
+                        reference[i],
+                        generated[i]);
                     break;
                 }
             }
