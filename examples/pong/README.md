@@ -32,7 +32,7 @@ cmake --build build/linux --config Debug
 
 # Run the application
 ./build/linux/Debug/pong \
-    --archive-file ../../build/pong/shipping/linux/content.idx
+    --archive-file build/pong/shipping/linux/content.idx
 ```
 
 To build in release mode, use `--config` option:
@@ -54,7 +54,7 @@ xcodebuild -project build/macos/pong.xcodeproj -configuration Debug
 
 # Run the application
 ./build/macos/Debug/pong.app/Contents/MacOS/pong \
-    --archive-file ../../build/pong/shipping/macos/content.idx
+    --archive-file build/pong/shipping/macos/content.idx
 ```
 
 To build in release mode, use `-configuration` option:
@@ -89,7 +89,7 @@ cmake --build build/windows --config Debug
 
 # Run the application
 ./build/windows/Debug/pong.exe \
-    --archive-file ../../build/pong/shipping/windows/content.idx
+    --archive-file build/pong/shipping/windows/content.idx
 ```
 
 To build in release mode, use `--config` option:

@@ -27,7 +27,7 @@ cmake --build build/linux --config Debug
 
 # Run the application
 ./build/linux/Debug/quickstart \
-    --archive-file ../../build/quickstart/shipping/linux/content.idx
+    --archive-file build/quickstart/shipping/linux/content.idx
 ```
 
 To build in release mode, use `--config` option:
@@ -47,7 +47,7 @@ xcodebuild -project build/macos/quickstart.xcodeproj -configuration Debug
 
 # Run the application
 ./build/macos/Debug/quickstart.app/Contents/MacOS/quickstart \
-    --archive-file ../../build/quickstart/shipping/macos/content.idx
+    --archive-file build/quickstart/shipping/macos/content.idx
 ```
 
 To build in release mode, use `-configuration` option:
@@ -70,7 +70,7 @@ cmake --build build/windows --config Debug
 
 # Run the application
 ./build/windows/Debug/quickstart.exe \
-    --archive-file ../../build/quickstart/shipping/windows/content.idx
+    --archive-file build/quickstart/shipping/windows/content.idx
 ```
 
 To build in release mode, use `--config` option:

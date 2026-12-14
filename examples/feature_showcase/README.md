@@ -30,7 +30,7 @@ cmake --build build/linux --config Debug
 
 # Run the application
 ./build/linux/Debug/feature_showcase \
-    --archive-file ../../build/feature_showcase/shipping/linux/content.idx
+    --archive-file build/feature_showcase/shipping/linux/content.idx
 ```
 
 To build in release mode, use `--config` option:
@@ -63,7 +63,7 @@ the sample directory.
 
 ```sh
 ./build/macos/Debug/feature_showcase.app/Contents/MacOS/feature_showcase \
-    --archive-file ../../build/feature_showcase/shipping/macos/content.idx
+    --archive-file build/feature_showcase/shipping/macos/content.idx
 ```
 
 For the [repository macOS build](../../docs/developing-pomdog-game-engine.md#building-on-macos),
@@ -88,7 +88,7 @@ cmake --build build/windows --config Debug
 
 # Run the application
 ./build/windows/Debug/feature_showcase.exe \
-    --archive-file ../../build/feature_showcase/shipping/windows/content.idx
+    --archive-file build/feature_showcase/shipping/windows/content.idx
 ```
 
 To build in release mode, use `--config` option:
