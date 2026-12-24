@@ -44,6 +44,9 @@ private:
     std::atomic<bool> isLooped_ = false;
     std::atomic<bool> canQueueBuffers_ = false;
 
+    /// True if poll() has failed. The audio engine no longer polls this source.
+    std::atomic<bool> hasPollFailed_ = false;
+
 public:
     AudioSourceStreamingXAudio2() noexcept;
 
@@ -103,6 +106,11 @@ public:
     /// Sets the volume of the audio source (0.0 to 1.0).
     void
     setVolume(f32 volume) noexcept override;
+
+private:
+    /// Queues the next chunk of audio data if a buffer is available.
+    [[nodiscard]] std::unique_ptr<Error>
+    queueNextBuffer() noexcept;
 };
 
 } // namespace pomdog::detail::xaudio2

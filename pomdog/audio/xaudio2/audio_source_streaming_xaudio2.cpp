@@ -44,6 +44,7 @@ AudioSourceStreamingXAudio2::initialize(
     isLooped_ = isLooped;
     isPlaying_ = false;
     canQueueBuffers_ = true;
+    hasPollFailed_ = false;
 
     const auto samplesPerSec = audioClip_->getSampleRate();
     const auto bitsPerSample = audioClip_->getBitsPerSample();
@@ -83,10 +84,20 @@ AudioSourceStreamingXAudio2::initialize(
 }
 POMDOG_MSVC_SUPPRESS_WARNING_POP
 
+std::unique_ptr<Error>
+AudioSourceStreamingXAudio2::poll() noexcept
+{
+    if (auto err = queueNextBuffer(); err != nullptr) {
+        hasPollFailed_ = true;
+        return err;
+    }
+    return nullptr;
+}
+
 POMDOG_MSVC_SUPPRESS_WARNING_PUSH
 POMDOG_MSVC_SUPPRESS_WARNING(5045)
 std::unique_ptr<Error>
-AudioSourceStreamingXAudio2::poll() noexcept
+AudioSourceStreamingXAudio2::queueNextBuffer() noexcept
 {
     if (!isPlaying_) {
         return nullptr;
@@ -102,9 +113,6 @@ AudioSourceStreamingXAudio2::poll() noexcept
     }
 
     if (!canQueueBuffers_) {
-        if (state.BuffersQueued == 0) {
-            isPlaying_ = false;
-        }
         return nullptr;
     }
 
@@ -220,12 +228,19 @@ bool AudioSourceStreamingXAudio2::isPlaying() const noexcept
 {
     POMDOG_ASSERT(sourceVoice_ != nullptr);
 
-    XAUDIO2_VOICE_STATE state;
-    sourceVoice_->GetState(&state, 0);
-    if (isPlaying_ && (state.BuffersQueued > 0)) {
+    if (!isPlaying_) {
+        return false;
+    }
+
+    // NOTE: The queue is empty between play() and the next poll(), so BuffersQueued alone
+    //       cannot tell that the source is still playing while there is data left to queue.
+    if (canQueueBuffers_ && !hasPollFailed_) {
         return true;
     }
-    return false;
+
+    XAUDIO2_VOICE_STATE state;
+    sourceVoice_->GetState(&state, 0);
+    return state.BuffersQueued > 0;
 }
 
 f32 AudioSourceStreamingXAudio2::getPitch() const noexcept
