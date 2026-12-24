@@ -31,7 +31,8 @@ cmake -S . -B build/linux -G "Ninja Multi-Config" \
 
 ## Distributing binaries built with libc++
 
-When you build with Clang and `-stdlib=libc++`, the resulting binary depends on `libc++.so.1` and `libc++abi.so.1` at runtime. These are not installed by default on most Linux distributions, so running the binary on another machine may produce:
+When you build with Clang and `-stdlib=libc++`, the resulting binary depends on `libc++.so.1` and `libc++abi.so.1` at runtime.
+These are not installed by default on most Linux distributions, so running the binary on another machine may produce:
 
 ```
 error while loading shared libraries: libc++abi.so.1: cannot open shared object file: No such file or directory
@@ -41,7 +42,9 @@ There are two approaches to solve this: **statically linking libc++** or **bundl
 
 ### Statically linking libc++
 
-Statically linking libc++ and libc++abi can remove those two runtime dependencies. Other shared dependencies, including platform libraries, may remain. Verify the resulting binary with `ldd`; the flags and available static archives depend on the toolchain:
+Statically linking libc++ and libc++abi can remove those two runtime dependencies.
+Other shared dependencies, including platform libraries, may remain.
+Verify the resulting binary with `ldd`; the flags and available static archives depend on the toolchain:
 
 ```sh
 cmake -S . -B build/linux -G "Ninja Multi-Config" \

@@ -75,14 +75,17 @@ build/<app>/shipping/linux/
 
 ### Shared Library Bundling
 
-When building with Clang and `-stdlib=libc++` as in the example above, the executable depends on `libc++.so.1` and `libc++abi.so.1` at runtime. These are not installed by default on most Linux distributions.
+When building with Clang and `-stdlib=libc++` as in the example above, the executable depends on `libc++.so.1` and `libc++abi.so.1` at runtime.
+These are not installed by default on most Linux distributions.
 
 The packaging workflow addresses this with two mechanisms:
 
 1. **RPATH**: The CMake flag `-DCMAKE_INSTALL_RPATH="\$ORIGIN/lib"` tells the dynamic linker to look for shared libraries in a `lib/` directory next to the executable.
-2. **`bundle-deps`**: The `package_linux.sh` script calls `bundle-deps`, a Go tool that runs `ldd` on the executable, filters out standard system libraries, and copies the remaining dependencies into the `lib/` directory.
+2. **`bundle-deps`**: The `package_linux.sh` script calls `bundle-deps`, a Go tool that runs `ldd` on the executable, filters out standard system libraries,
+   and copies the remaining dependencies into the `lib/` directory.
 
-If you statically link libc++ (see [Building for Linux](building-linux.md)), still inspect the binary for other shared dependencies. Static libc++ alone does not eliminate OpenAL or other platform dependencies.
+If you statically link libc++ (see [Building for Linux](building-linux.md)), still inspect the binary for other shared dependencies.
+Static libc++ alone does not eliminate OpenAL or other platform dependencies.
 
 > [!TIP]
 > A game can run on your development machine because you have already
@@ -134,13 +137,17 @@ Distribute `<app>.app`. The archive files beside it are the asset build output. 
 
 ### Universal Binary
 
-`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` builds one executable for both Apple silicon and Intel Macs. Without it, CMake builds only for the host architecture. Debug builds still build only the active architecture, so the option slows down only Release builds. The x86_64 part of a universal build does not use AVX.
+`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` builds one executable for both Apple silicon and Intel Macs.
+Without it, CMake builds only for the host architecture.
+Debug builds still build only the active architecture, so the option slows down only Release builds.
+The x86_64 part of a universal build does not use AVX.
 
 The packaging script prints the architectures of each executable and warns if arm64 or x86_64 is missing, but still creates the package.
 
 ### Code Signing and Notarization
 
-Adding the archive files breaks the signature that Xcode made, so the packaging script signs the bundle again with an ad-hoc signature (`codesign --sign -`). An ad-hoc signature is enough to run the app on your own Mac.
+Adding the archive files breaks the signature that Xcode made, so the packaging script signs the bundle again with an ad-hoc signature (`codesign --sign -`).
+An ad-hoc signature is enough to run the app on your own Mac.
 
 > [!WARNING]
 > Once the app is downloaded from the internet, Gatekeeper blocks it unless it has a Developer ID signature and has been notarized by Apple.
@@ -165,13 +172,16 @@ spctl --assess --type execute --verbose "$APP_BUNDLE"
 
 After stapling, compress the app again for distribution. To keep entitlements that the app needs, pass `--entitlements <file>` to `codesign`.
 
-The Mac App Store needs a different certificate and the App Sandbox. A sandboxed app cannot read the `--archive-file` and `--assets-dir` paths used during development, so the examples do not enable it.
+The Mac App Store needs a different certificate and the App Sandbox.
+A sandboxed app cannot read the `--archive-file` and `--assets-dir` paths used during development, so the examples do not enable it.
 
 ### App Icon and Info.plist
 
-The examples compile `platform/cocoa/Assets.xcassets/AppIcon.appiconset` into the app icon. `tools/script/generate_app_icons.sh` generates the icon set with [macos-appicon-gen](../tools/cmd/macos-appicon-gen/README.md).
+The examples compile `platform/cocoa/Assets.xcassets/AppIcon.appiconset` into the app icon.
+`tools/script/generate_app_icons.sh` generates the icon set with [macos-appicon-gen](../tools/cmd/macos-appicon-gen/README.md).
 
-`Info.plist` reads `CFBundleShortVersionString` and `CFBundleVersion` from the `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` build settings in `CMakeLists.txt`. You can also set them when building:
+`Info.plist` reads `CFBundleShortVersionString` and `CFBundleVersion` from the `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` build settings in `CMakeLists.txt`.
+You can also set them when building:
 
 ```sh
 cmake --build build/macos --config Release -- MARKETING_VERSION=1.2.0 CURRENT_PROJECT_VERSION=42
@@ -201,7 +211,9 @@ cmake --build build/emscripten --config Release
 ./tools/script/package_emscripten.sh
 ```
 
-The packaging script copies the Emscripten build output (`.js`, `.wasm`) and `index.html` into `build/<app>/shipping/web/`. The asset build in step 2 has already produced `content.idx` and `content.pak` in the same directory. The final shipping directory contains:
+The packaging script copies the Emscripten build output (`.js`, `.wasm`) and `index.html` into `build/<app>/shipping/web/`.
+The asset build in step 2 has already produced `content.idx` and `content.pak` in the same directory.
+The final shipping directory contains:
 
 ```
 build/<app>/shipping/web/
@@ -290,10 +302,14 @@ Then open `index.html` in a browser to play the game. The web server must serve 
 
 ### Emscripten-Specific Constraints
 
-- **Threading (pthread):** By default, Pomdog runs in single-threaded mode on Emscripten. To enable pthread support, set the CMake option `POMDOG_ENABLE_EMSCRIPTEN_PTHREAD` to `1`. This requires the web server to send the `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers to enable `SharedArrayBuffer`.
+- **Threading (pthread):** By default, Pomdog runs in single-threaded mode on Emscripten.
+  To enable pthread support, set the CMake option `POMDOG_ENABLE_EMSCRIPTEN_PTHREAD` to `1`.
+  This requires the web server to send the `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers to enable `SharedArrayBuffer`.
 - **WebAssembly SIMD:** Pomdog builds with WebAssembly SIMD, so the game requires a browser that supports it. See [SIMD](building-emscripten.md#simd).
-- **Memory growth:** Pomdog's example applications use `-s ALLOW_MEMORY_GROWTH` by default to allow the WebAssembly heap to grow dynamically. Custom applications should also set this flag if needed (in CMake: `"SHELL:-s ALLOW_MEMORY_GROWTH"`).
-- **Network:** Browsers have no TCP/UDP sockets, so only the HTTP client and WebSocket work on the web, under the browser's rules such as CORS. See [Network](network.md#native-and-browser-differences).
+- **Memory growth:** Pomdog's example applications use `-s ALLOW_MEMORY_GROWTH` by default to allow the WebAssembly heap to grow dynamically.
+  Custom applications should also set this flag if needed (in CMake: `"SHELL:-s ALLOW_MEMORY_GROWTH"`).
+- **Network:** Browsers have no TCP/UDP sockets, so only the HTTP client and WebSocket work on the web, under the browser's rules such as CORS.
+  See [Network](network.md#native-and-browser-differences).
 
 ## Writing a Packaging Script for Your Own Application
 

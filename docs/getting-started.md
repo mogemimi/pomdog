@@ -101,7 +101,8 @@ Run it before CMake; CMake does not invoke `flatc`. After schema changes, run
 ./tools/script/assetbuild.sh
 ```
 
-This compiles shaders, copies textures and fonts, and packs everything into archive files (`content.idx` + `content.pak`). For details on how the asset pipeline works, see [Asset Pipeline and Runtime](asset-pipeline-and-runtime.md).
+This compiles shaders, copies textures and fonts, and packs everything into archive files (`content.idx` + `content.pak`).
+For details on how the asset pipeline works, see [Asset Pipeline and Runtime](asset-pipeline-and-runtime.md).
 
 ## Build your project
 

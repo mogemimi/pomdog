@@ -87,7 +87,8 @@ cmake -S . -B build/emscripten -G "Ninja Multi-Config" \
     -DPOMDOG_ENABLE_EMSCRIPTEN_PTHREAD=1
 ```
 
-When pthread is enabled, Emscripten compiles with `-pthread` and links with `-s USE_PTHREADS=1`. This requires the browser to support `SharedArrayBuffer`, which the web server must explicitly enable by sending these HTTP headers:
+When pthread is enabled, Emscripten compiles with `-pthread` and links with `-s USE_PTHREADS=1`.
+This requires the browser to support `SharedArrayBuffer`, which the web server must explicitly enable by sending these HTTP headers:
 
 ```
 Cross-Origin-Opener-Policy: same-origin
@@ -99,13 +100,17 @@ Cross-Origin-Embedder-Policy: require-corp
 
 ## SIMD
 
-Pomdog requires a browser with WebAssembly SIMD support. Its CMake library targets propagate `-msimd128` to consumers at compile and link time so that game libraries and executables agree on the calling convention of `math::simd::F32x4`. Release builds use LLVM's default loop and SLP vectorization settings, including during link-time optimization.
+Pomdog requires a browser with WebAssembly SIMD support.
+Its CMake library targets propagate `-msimd128` to consumers at compile and link time so that game libraries and executables agree on the calling convention of `math::simd::F32x4`.
+Release builds use LLVM's default loop and SLP vectorization settings, including during link-time optimization.
 
-For game code that catches C++ exceptions, use [native Wasm exceptions](https://emscripten.org/docs/porting/exceptions.html) (`-fwasm-exceptions` at compile and link time). JavaScript exception wrappers cannot pass the `v128` arguments that LLVM can introduce during optimization.
+For game code that catches C++ exceptions, use [native Wasm exceptions](https://emscripten.org/docs/porting/exceptions.html) (`-fwasm-exceptions` at compile and link time).
+JavaScript exception wrappers cannot pass the `v128` arguments that LLVM can introduce during optimization.
 
 ## Memory
 
-Pomdog's example applications default to `-s ALLOW_MEMORY_GROWTH`, which allows the WebAssembly linear memory to grow dynamically at runtime. Custom applications should also set this flag if needed (in CMake: `"SHELL:-s ALLOW_MEMORY_GROWTH"`).
+Pomdog's example applications default to `-s ALLOW_MEMORY_GROWTH`, which allows the WebAssembly linear memory to grow dynamically at runtime.
+Custom applications should also set this flag if needed (in CMake: `"SHELL:-s ALLOW_MEMORY_GROWTH"`).
 
 ## Docker
 

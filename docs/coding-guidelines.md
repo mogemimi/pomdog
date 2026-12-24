@@ -46,7 +46,8 @@ POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 ```
 
 A self-contained header that includes no other Pomdog header must include `pomdog/basic/conditional_compilation.h` itself before using the macro.
-FlatBuffers generated headers use `POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_FLATBUFFERS_HEADERS_BEGIN/END` from `pomdog/basic/flatbuffers_macros.h`, and the doctest include in unit tests uses the macros in `tests/testing/testing.h`.
+FlatBuffers generated headers use `POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_FLATBUFFERS_HEADERS_BEGIN/END` from `pomdog/basic/flatbuffers_macros.h`,
+and the doctest include in unit tests uses the macros in `tests/testing/testing.h`.
 
 Prefer forward declarations over includes in headers, and collect them in their own namespace block above the main one.
 Forward-declared enums need their underlying type:
@@ -206,7 +207,9 @@ diagnostics across the project.
 Common warnings:
 
 - `-Wunsafe-buffer-usage` fires on pointer arithmetic and indexing raw pointers. Use `std::span`.
-- `-Wmissing-designated-field-initializers` fires when a designated initializer omits a field without a default member initializer, even when the field's type has a default constructor. Give every field that callers may omit a default member initializer, such as `= nullptr` or `= std::nullopt`. GCC reports the same omissions with `-Wmissing-field-initializers`.
+- `-Wmissing-designated-field-initializers` fires when a designated initializer omits a field without a default member initializer, even when the field's type has a default constructor.
+  Give every field that callers may omit a default member initializer, such as `= nullptr` or `= std::nullopt`.
+  GCC reports the same omissions with `-Wmissing-field-initializers`.
 - `-Wunused-but-set-variable` fires on a variable that is assigned and never read. Declare it when you start using it.
 
 ## Strings and text
@@ -272,7 +275,9 @@ operation they perform.
 
 Make ownership, required inputs, and failure behavior explicit in application-facing APIs.
 
-- Keep helpers optional and limited to one common operation. For other behavior, let applications compose the underlying functions. Document the helper's scope and optional use, as in `setupDefaultVFS`.
+- Keep helpers optional and limited to one common operation.
+  For other behavior, let applications compose the underlying functions.
+  Document the helper's scope and optional use, as in `setupDefaultVFS`.
 - Keep platform differences inside the backend implementation. They should not appear in a public signature.
 
 ## API compatibility

@@ -190,9 +190,12 @@ The individual build stages are:
 2. **Shader build (app)**: Same tool, for the application's own shaders in `examples/<app>/assets/shaders/shaderbuild.toml`.
 3. **Asset copy (engine)**: `copy-ninja-gen` generates a Ninja file that copies engine assets (fonts, etc.) into the content directory.
 4. **Asset copy (app)**: Same tool, for the application's own assets (textures, models, etc.).
-5. **Asset conversion (engine and app)**: `asset-convert-ninja-gen` generates conversion rules from each `assetconvert.toml`, including audio preprocessing, the conversion of Spine skeletons, animation graphs, particle clips, 3D meshes, and voxel models, the compaction of the root certificates, and the hashes of the distrusted keys.
-6. **Shader archive recipes**: `shader-archive-gen` lists the compiled shaders of each platform in archive recipes under `archive/build/`. It rewrites a recipe only when its content changes, so an unchanged recipe does not rebuild the archives.
-7. **Archive**: `archive-ninja-gen` reads the archive settings (`assets/archive/archive_settings.toml`) and recipes, and generates a Ninja file that compresses files with zstd and packs everything into `content.idx` + `content.pak`, producing separate archives for each platform (windows, macos, linux, web).
+5. **Asset conversion (engine and app)**: `asset-convert-ninja-gen` generates conversion rules from each `assetconvert.toml`, including audio preprocessing,
+   the conversion of Spine skeletons, animation graphs, particle clips, 3D meshes, and voxel models, the compaction of the root certificates, and the hashes of the distrusted keys.
+6. **Shader archive recipes**: `shader-archive-gen` lists the compiled shaders of each platform in archive recipes under `archive/build/`.
+   It rewrites a recipe only when its content changes, so an unchanged recipe does not rebuild the archives.
+7. **Archive**: `archive-ninja-gen` reads the archive settings (`assets/archive/archive_settings.toml`) and recipes,
+   and generates a Ninja file that compresses files with zstd and packs everything into `content.idx` + `content.pak`, producing separate archives for each platform (windows, macos, linux, web).
 8. **Combined build**: `subninja-gen` aggregates all the above Ninja files using Ninja's `subninja` feature.
 
 Each stage can also be run independently by invoking `ninja` on the individual `.ninja` file.
@@ -255,13 +258,18 @@ build/<app>/
 └── build.ninja           # Top-level combined build file
 ```
 
-- **`content/`** contains converted assets before archiving. During development, this directory can be mounted as a VFS overlay so you can edit individual files without rebuilding the archive (see [Virtual File System](#virtual-file-system-vfs)).
-- **`shipping/windows/`**, **`shipping/macos/`**, **`shipping/linux/`**, and **`shipping/web/`** contain the archived assets for each platform. Platform-specific packaging scripts further assemble these into distributable packages (see [Shipping](shipping.md)).
-- **`archivebuild/`** contains debug index files (`content.idx-debug`) that map human-readable paths to their hash keys, and the zstd frames and dictionaries that the archives store. These are not included in shipping output.
+- **`content/`** contains converted assets before archiving.
+  During development, this directory can be mounted as a VFS overlay so you can edit individual files without rebuilding the archive (see [Virtual File System](#virtual-file-system-vfs)).
+- **`shipping/windows/`**, **`shipping/macos/`**, **`shipping/linux/`**, and **`shipping/web/`** contain the archived assets for each platform.
+  Platform-specific packaging scripts further assemble these into distributable packages (see [Shipping](shipping.md)).
+- **`archivebuild/`** contains debug index files (`content.idx-debug`) that map human-readable paths to their hash keys, and the zstd frames and dictionaries that the archives store.
+  These are not included in shipping output.
 
 ## Shader Compilation
 
-All shaders are written in [Slang](https://github.com/shader-slang/slang) (`.slang` files) and compiled to SPIR-V, then cross-compiled to every target backend (GLSL, HLSL, Metal, SPIR-V) via `spirv-cross`. The `shader-ninja-gen` tool reads a `shaderbuild.toml` recipe and generates a Ninja build file that orchestrates the full pipeline.
+All shaders are written in [Slang](https://github.com/shader-slang/slang) (`.slang` files) and compiled to SPIR-V,
+then cross-compiled to every target backend (GLSL, HLSL, Metal, SPIR-V) via `spirv-cross`.
+The `shader-ninja-gen` tool reads a `shaderbuild.toml` recipe and generates a Ninja build file that orchestrates the full pipeline.
 
 For details on the shader compilation toolchain, SPIR-V post-processing, known pitfalls, and the GLSL → Slang conversion reference, see [Shader Compilation](shader-compilation.md).
 
@@ -361,9 +369,16 @@ paths = [
 `archive-content` skips groups whose `target_platforms` do not include the platform passed with `--platform`, producing a platform-specific archive.
 
 > [!WARNING]
-> Font files are large, so leave the fonts that an application does not use out of its archive, and include the fonts that it does use. The examples list only the fonts they load in their own `archive.toml`. An application that can ship every engine font may pass `assets/archive/archive_fonts.toml` to `archive-ninja-gen` instead. Because `assets/copybuild.toml` copies every engine font into the content directory, a font missing from the archive still loads during development when the content directory is mounted as an overlay, but fails to load in a shipping build, which reads only the archive. Make sure the archive includes every font that the application loads.
+> Font files are large, so leave the fonts that an application does not use out of its archive, and include the fonts that it does use.
+> The examples list only the fonts they load in their own `archive.toml`.
+> An application that can ship every engine font may pass `assets/archive/archive_fonts.toml` to `archive-ninja-gen` instead.
+> Because `assets/copybuild.toml` copies every engine font into the content directory,
+> a font missing from the archive still loads during development when the content directory is mounted as an overlay, but fails to load in a shipping build, which reads only the archive.
+> Make sure the archive includes every font that the application loads.
 
-The `shader-archive-gen` tool can automatically generate archive recipes from `shaderbuild.toml`, listing all compiled shader outputs for each platform. This avoids manually maintaining archive recipes for large numbers of shader files. `archive-ninja-gen` reads every recipe when it generates the archive build, so the asset build runs `shader-archive-gen` before it.
+The `shader-archive-gen` tool can automatically generate archive recipes from `shaderbuild.toml`, listing all compiled shader outputs for each platform.
+This avoids manually maintaining archive recipes for large numbers of shader files.
+`archive-ninja-gen` reads every recipe when it generates the archive build, so the asset build runs `shader-archive-gen` before it.
 
 ### Compression
 
@@ -490,7 +505,10 @@ auto [file, openErr] = vfs::open(fs, "/assets/textures/pomdog.png");
 auto [bytes, viewErr] = file->view();
 ```
 
-The snippet omits error handling for brevity. Check each returned error before using the context, volume, or file. `PreferMmap` falls back to standard I/O on platforms without mmap support; an actual open error must still be handled. When no volume has the file, `vfs::isNotFound()` returns true for the error that `vfs::open()` returns, even after the caller wraps it.
+The snippet omits error handling for brevity.
+Check each returned error before using the context, volume, or file.
+`PreferMmap` falls back to standard I/O on platforms without mmap support; an actual open error must still be handled.
+When no volume has the file, `vfs::isNotFound()` returns true for the error that `vfs::open()` returns, even after the caller wraps it.
 
 For both reading and writing, lookup continues only on a not-found error;
 permission errors and other failures are returned. `FileMode` requires read or
@@ -504,8 +522,13 @@ the intended write behavior.
 
 Applications typically configure VFS as follows:
 
-1. **Archive mount**: Mount the packed archive at `/assets` with `hashKeyLookup = true`. This uses the sorted xxHash-64 key table in the `.idx` file for O(log n) lookup. The two-argument `openArchiveFile()` uses standard file I/O. The `PreferMmap` overload selects memory mapping on supported desktop platforms.
-2. **Overlay mount**: Optionally mount a loose-file directory at the same `/assets` path with `overlayFS = true`. When overlay is enabled, loose files take priority over archive entries. This allows developers to iterate on individual assets without rebuilding the archive.
+1. **Archive mount**: Mount the packed archive at `/assets` with `hashKeyLookup = true`.
+   This uses the sorted xxHash-64 key table in the `.idx` file for O(log n) lookup.
+   The two-argument `openArchiveFile()` uses standard file I/O.
+   The `PreferMmap` overload selects memory mapping on supported desktop platforms.
+2. **Overlay mount**: Optionally mount a loose-file directory at the same `/assets` path with `overlayFS = true`.
+   When overlay is enabled, loose files take priority over archive entries.
+   This allows developers to iterate on individual assets without rebuilding the archive.
 
 > [!NOTE]
 > `File::view()` returns the whole content of a file as read-only
@@ -549,7 +572,9 @@ directly. See [Using Pomdog with CMake](using-pomdog-with-cmake.md) for library 
 
 When `hashKeyLookup` is enabled, the VFS can look up files by their xxHash-64 key pair (mount volume hash + file path hash) instead of string comparison. This is the fast path used in shipping builds.
 
-A lookup by hash key searches only the volumes mounted with `hashKeyLookup`. A loose-file overlay cannot map a hash key back to a path, so it does not shadow archive entries for these lookups. Load an asset by path to read its overlay file during development.
+A lookup by hash key searches only the volumes mounted with `hashKeyLookup`.
+A loose-file overlay cannot map a hash key back to a path, so it does not shadow archive entries for these lookups.
+Load an asset by path to read its overlay file during development.
 
 ### Loader Functions
 
