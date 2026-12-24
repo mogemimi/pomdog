@@ -106,9 +106,11 @@ This compiles shaders, copies textures and fonts, and packs everything into arch
 ## Build your project
 
 A development build does not contain the asset archive. The commands below pass
-the archive that the asset build created with `--archive-file`. Without it, the
-game looks for `content.idx` next to the executable, or in the app bundle on
-macOS, and fails to start.
+the archive that the asset build created with `--archive-file`.
+
+> [!IMPORTANT]
+> Without `--archive-file`, the game looks for `content.idx` next to the
+> executable, or in the app bundle on macOS, and fails to start.
 
 ### Windows
 

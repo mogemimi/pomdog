@@ -140,7 +140,10 @@ The packaging script prints the architectures of each executable and warns if ar
 
 ### Code Signing and Notarization
 
-Adding the archive files breaks the signature that Xcode made, so the packaging script signs the bundle again with an ad-hoc signature (`codesign --sign -`). An ad-hoc signature is enough to run the app on your own Mac. Once the app is downloaded from the internet, Gatekeeper blocks it unless it has a Developer ID signature and has been notarized by Apple.
+Adding the archive files breaks the signature that Xcode made, so the packaging script signs the bundle again with an ad-hoc signature (`codesign --sign -`). An ad-hoc signature is enough to run the app on your own Mac.
+
+> [!WARNING]
+> Once the app is downloaded from the internet, Gatekeeper blocks it unless it has a Developer ID signature and has been notarized by Apple.
 
 To distribute the app outside the Mac App Store, sign it with your Developer ID Application certificate and the hardened runtime, then notarize it:
 

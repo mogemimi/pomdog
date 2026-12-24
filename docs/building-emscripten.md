@@ -94,7 +94,8 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-Without these headers, the browser will disable `SharedArrayBuffer` and the application will fail to start.
+> [!WARNING]
+> Without these headers, the browser will disable `SharedArrayBuffer` and the application will fail to start.
 
 ## SIMD
 
