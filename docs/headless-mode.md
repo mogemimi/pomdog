@@ -1,6 +1,7 @@
 # Headless Mode
 
-> **Note:** The headless-mode implementation is still being evaluated. Its API
+> [!IMPORTANT]
+> The headless-mode implementation is still being evaluated. Its API
 > and behavior may change as this work continues.
 
 ## Headless behavior

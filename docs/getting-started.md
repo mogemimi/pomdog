@@ -67,7 +67,8 @@ $ cd hello_world
     -o .
 ```
 
-> **Note:** Project names must start with a lowercase letter and contain only lowercase letters, digits, and underscores (e.g. `my_game`, `hello_world`).
+> [!NOTE]
+> Project names must start with a lowercase letter and contain only lowercase letters, digits, and underscores (e.g. `my_game`, `hello_world`).
 
 For all available options, see [tools/cmd/quickstart/README.md](../tools/cmd/quickstart/README.md).
 

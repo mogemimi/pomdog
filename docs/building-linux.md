@@ -26,7 +26,8 @@ cmake -S . -B build/linux -G "Ninja Multi-Config" \
     -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libstdc++"
 ```
 
-> **Note:** Using GCC or Clang with libstdc++ avoids the `libc++.so.1` / `libc++abi.so.1` dependency issues described below, since libstdc++ is installed by default on most Linux distributions.
+> [!NOTE]
+> Using GCC or Clang with libstdc++ avoids the `libc++.so.1` / `libc++abi.so.1` dependency issues described below, since libstdc++ is installed by default on most Linux distributions.
 
 ## Distributing binaries built with libc++
 

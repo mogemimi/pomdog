@@ -170,7 +170,8 @@ Then build all assets for every example application:
 
 Asset output is written to `build/<app>/` for each application listed in the script (`quickstart`, `pong`, `feature_showcase`).
 
-> **Note:** `assetbuild.sh` is written for the built-in example applications. For your own application, use it as a reference and write a similar script that calls the same tools.
+> [!NOTE]
+> `assetbuild.sh` is written for the built-in example applications. For your own application, use it as a reference and write a similar script that calls the same tools.
 
 ## How It Works
 
@@ -359,7 +360,8 @@ paths = [
 
 `archive-content` skips groups whose `target_platforms` do not include the platform passed with `--platform`, producing a platform-specific archive.
 
-> **Note:** Font files are large, so leave the fonts that an application does not use out of its archive, and include the fonts that it does use. The examples list only the fonts they load in their own `archive.toml`. An application that can ship every engine font may pass `assets/archive/archive_fonts.toml` to `archive-ninja-gen` instead. Because `assets/copybuild.toml` copies every engine font into the content directory, a font missing from the archive still loads during development when the content directory is mounted as an overlay, but fails to load in a shipping build, which reads only the archive. Make sure the archive includes every font that the application loads.
+> [!WARNING]
+> Font files are large, so leave the fonts that an application does not use out of its archive, and include the fonts that it does use. The examples list only the fonts they load in their own `archive.toml`. An application that can ship every engine font may pass `assets/archive/archive_fonts.toml` to `archive-ninja-gen` instead. Because `assets/copybuild.toml` copies every engine font into the content directory, a font missing from the archive still loads during development when the content directory is mounted as an overlay, but fails to load in a shipping build, which reads only the archive. Make sure the archive includes every font that the application loads.
 
 The `shader-archive-gen` tool can automatically generate archive recipes from `shaderbuild.toml`, listing all compiled shader outputs for each platform. This avoids manually maintaining archive recipes for large numbers of shader files. `archive-ninja-gen` reads every recipe when it generates the archive build, so the asset build runs `shader-archive-gen` before it.
 
@@ -505,7 +507,8 @@ Applications typically configure VFS as follows:
 1. **Archive mount**: Mount the packed archive at `/assets` with `hashKeyLookup = true`. This uses the sorted xxHash-64 key table in the `.idx` file for O(log n) lookup. The two-argument `openArchiveFile()` uses standard file I/O. The `PreferMmap` overload selects memory mapping on supported desktop platforms.
 2. **Overlay mount**: Optionally mount a loose-file directory at the same `/assets` path with `overlayFS = true`. When overlay is enabled, loose files take priority over archive entries. This allows developers to iterate on individual assets without rebuilding the archive.
 
-> **Note:** `File::view()` returns the whole content of a file as read-only
+> [!NOTE]
+> `File::view()` returns the whole content of a file as read-only
 > bytes that stay valid until the file is closed or destroyed. For an
 > uncompressed entry of a memory-mapped archive, the bytes are the mapping
 > itself, so the loaders keep no copy of the file: the operating system pages

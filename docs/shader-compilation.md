@@ -82,7 +82,8 @@ spirv-cross --hlsl --shader-model 40 --relax-nan-checks
 spirv-cross --hlsl --shader-model 60 --relax-nan-checks
 ```
 
-> **Note:** Desktop GLSL uses `--version 410`, not `--version 330`. GLSL 3.30 does not support `layout(location)` on varyings, requiring name-based matching which is fragile.
+> [!NOTE]
+> Desktop GLSL uses `--version 410`, not `--version 330`. GLSL 3.30 does not support `layout(location)` on varyings, requiring name-based matching which is fragile.
 
 The generated Ninja file is then executed by the bundled `ninja` binary (`build/tools/ninja`).
 
@@ -199,7 +200,8 @@ flowchart LR
 
 `spirv-shader-reflect` extracts texture bindings from `OpDecorate` instructions for `separate_images` (rather than combined image-samplers), ensuring the reflect data contains the original texture name and its binding index.
 
-> **Note:** This issue only affects the OpenGL / WebGL backends. HLSL, Metal, and Vulkan do not depend on GLSL uniform names.
+> [!NOTE]
+> This issue only affects the OpenGL / WebGL backends. HLSL, Metal, and Vulkan do not depend on GLSL uniform names.
 
 ## Shader Reflection
 
@@ -333,7 +335,8 @@ flowchart LR
 
 This is controlled by the `vsout` field in `shaderbuild.toml`. The `spirv-link-validate` tool detects these gaps at build time.
 
-> **Note:** The dead-code elimination occurs during IR lowering, so slangc flags such as `-O0` and `-preserve-params` do not prevent it.
+> [!NOTE]
+> The dead-code elimination occurs during IR lowering, so slangc flags such as `-O0` and `-preserve-params` do not prevent it.
 
 ## GLSL → Slang Conversion Reference
 
@@ -355,7 +358,8 @@ This is controlled by the `vsout` field in `shaderbuild.toml`. The `spirv-link-v
 | `v * M` | `mul(v, M)` |
 | `M * v` | `mul(M, v)` |
 
-> **Important:** Use `mul()` for matrix-vector multiplication in Slang; `*` does not perform that operation.
+> [!IMPORTANT]
+> Use `mul()` for matrix-vector multiplication in Slang; `*` does not perform that operation.
 
 ### UBO Syntax
 

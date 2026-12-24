@@ -137,7 +137,8 @@ Make optional-file behavior explicit in the API so that missing files do not
 change application behavior without the caller's knowledge.
 See `pomdog/vfs/default_vfs_setup.cpp` for the documented contract.
 
-> **Note:** `pomdog/network` uses `std::expected<T, std::unique_ptr<Error>>`
+> [!NOTE]
+> `pomdog/network` uses `std::expected<T, std::unique_ptr<Error>>`
 > ahead of the rest of the engine. Follow the error-handling style of the
 > library you edit.
 

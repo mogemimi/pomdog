@@ -200,7 +200,8 @@ Pomdog has example programs in `examples/`. Two of them show several render
 pass behaviors: `feature_showcase`, which collects test scenes for engine
 features, and `pong`, a small game.
 
-> **Note:** The examples change over time, so the scenes and passes described
+> [!NOTE]
+> The examples change over time, so the scenes and passes described
 > here may differ from the current code.
 
 In `feature_showcase`, open **MultiRenderTarget Test**. It clears four

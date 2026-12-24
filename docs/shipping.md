@@ -84,7 +84,8 @@ The packaging workflow addresses this with two mechanisms:
 
 If you statically link libc++ (see [Building for Linux](building-linux.md)), still inspect the binary for other shared dependencies. Static libc++ alone does not eliminate OpenAL or other platform dependencies.
 
-> **Tip:** A game can run on your development machine because you have already
+> [!TIP]
+> A game can run on your development machine because you have already
 > installed its libraries, then fail to start on a player's machine where they
 > are missing. Copying the executable alone does not carry those libraries with
 > it. Use `bundle-deps` to include the required shared libraries, and test the

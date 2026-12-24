@@ -333,7 +333,8 @@ reads only the archive, so the game does not pick up a file outside of it by
 mistake. See
 [Hash-Based Lookup](asset-pipeline-and-runtime.md#hash-based-lookup).
 
-> **Note:** This covers only that mistake, and is not a strong security
+> [!WARNING]
+> This covers only that mistake, and is not a strong security
 > guarantee. Someone who can write to the game's files can also replace the
 > archive or change the executable.
 
