@@ -38,6 +38,42 @@ void buildXAudio2BufferDesc(
 
 } // namespace
 
+void AudioSourceXAudio2::VoiceCallback::OnVoiceProcessingPassStart([[maybe_unused]] UINT32 bytesRequired) noexcept
+{
+}
+
+void AudioSourceXAudio2::VoiceCallback::OnVoiceProcessingPassEnd() noexcept
+{
+    // NOTE: ExitLoop() is still ignored in OnBufferStart(), so call it at the end of the pass.
+    if (hasBufferStarted && isExitLoopRequested) {
+        sourceVoice->ExitLoop();
+        hasBufferStarted = false;
+    }
+}
+
+void AudioSourceXAudio2::VoiceCallback::OnStreamEnd() noexcept
+{
+}
+
+void AudioSourceXAudio2::VoiceCallback::OnBufferStart([[maybe_unused]] void* bufferContext) noexcept
+{
+    hasBufferStarted = true;
+}
+
+void AudioSourceXAudio2::VoiceCallback::OnBufferEnd([[maybe_unused]] void* bufferContext) noexcept
+{
+}
+
+void AudioSourceXAudio2::VoiceCallback::OnLoopEnd([[maybe_unused]] void* bufferContext) noexcept
+{
+}
+
+void AudioSourceXAudio2::VoiceCallback::OnVoiceError(
+    [[maybe_unused]] void* bufferContext,
+    [[maybe_unused]] HRESULT error) noexcept
+{
+}
+
 AudioSourceXAudio2::AudioSourceXAudio2() noexcept = default;
 
 AudioSourceXAudio2::~AudioSourceXAudio2() noexcept
@@ -83,9 +119,16 @@ AudioSourceXAudio2::initialize(
     waveFormat.wBitsPerSample = static_cast<WORD>(bitsPerSample);
     waveFormat.cbSize = 0;
 
-    if (auto hr = xAudio2->CreateSourceVoice(&sourceVoice_, &waveFormat); FAILED(hr)) {
+    if (auto hr = xAudio2->CreateSourceVoice(
+            &sourceVoice_,
+            &waveFormat,
+            0,
+            XAUDIO2_DEFAULT_FREQ_RATIO,
+            &voiceCallback_);
+        FAILED(hr)) {
         return errors::make("CreateSourceVoice() failed: " + std::to_string(hr));
     }
+    voiceCallback_.sourceVoice = sourceVoice_;
 
     XAUDIO2_BUFFER bufferDesc = {};
     buildXAudio2BufferDesc(audioClip_.get(), isLooped_, bufferDesc);
@@ -152,6 +195,10 @@ void AudioSourceXAudio2::exitLoop() noexcept
         return;
     }
 
+    // NOTE: ExitLoop() only affects the buffer that is currently being processed, and is ignored
+    //       if the looped buffer has not started yet. Set the request before calling ExitLoop()
+    //       so that a buffer starting in the meantime leaves the loop in OnVoiceProcessingPassEnd().
+    voiceCallback_.isExitLoopRequested = true;
     sourceVoice_->ExitLoop();
     isLooped_ = false;
 }

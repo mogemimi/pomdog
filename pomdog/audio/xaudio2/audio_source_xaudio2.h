@@ -9,6 +9,7 @@
 #include "pomdog/memory/unsafe_ptr.h"
 
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_BEGIN
+#include <atomic>
 #include <memory>
 POMDOG_SUPPRESS_WARNINGS_GENERATED_BY_STD_HEADERS_END
 
@@ -25,6 +26,26 @@ namespace pomdog::detail::xaudio2 {
 /// Non-streaming audio source implementation for XAudio2.
 class AudioSourceXAudio2 final : public AudioSource {
 private:
+    /// Applies a requested loop exit to a buffer that starts after the request.
+    /// XAudio2 calls these functions on its audio thread.
+    class VoiceCallback final : public IXAudio2VoiceCallback {
+    public:
+        unsafe_ptr<IXAudio2SourceVoice> sourceVoice = nullptr;
+        std::atomic<bool> isExitLoopRequested = false;
+
+        /// True if a buffer has started since the last loop exit. Only used on the audio thread.
+        bool hasBufferStarted = false;
+
+        void STDMETHODCALLTYPE OnVoiceProcessingPassStart(UINT32 bytesRequired) noexcept override;
+        void STDMETHODCALLTYPE OnVoiceProcessingPassEnd() noexcept override;
+        void STDMETHODCALLTYPE OnStreamEnd() noexcept override;
+        void STDMETHODCALLTYPE OnBufferStart(void* bufferContext) noexcept override;
+        void STDMETHODCALLTYPE OnBufferEnd(void* bufferContext) noexcept override;
+        void STDMETHODCALLTYPE OnLoopEnd(void* bufferContext) noexcept override;
+        void STDMETHODCALLTYPE OnVoiceError(void* bufferContext, HRESULT error) noexcept override;
+    };
+
+    VoiceCallback voiceCallback_;
     std::shared_ptr<AudioClipXAudio2> audioClip_;
     unsafe_ptr<IXAudio2SourceVoice> sourceVoice_ = nullptr;
     f32 pitch_ = 0.0f;
