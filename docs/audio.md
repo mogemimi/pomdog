@@ -84,7 +84,7 @@ audioEngine->setMainVolume(0.8f);
 
 ### AudioSource lifecycle
 
-An `AudioSource` remains available for reuse after playback finishes. `play()` starts or resumes playback; it is not a seek-to-start operation. There is no completion callback; poll the source state if you need to detect when playback ends.
+An `AudioSource` remains available for reuse after playback finishes. `play()` starts or resumes playback; it is not a seek-to-start operation. To restart an in-memory clip from the beginning, call `stop()` and then `play()`. There is no completion callback; poll the source state if you need to detect when playback ends.
 
 ### Simultaneous sources
 

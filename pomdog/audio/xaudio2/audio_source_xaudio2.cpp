@@ -67,6 +67,7 @@ AudioSourceXAudio2::initialize(
     pitch_ = 0.0f;
     isLooped_ = isLooped;
     isPlaying_ = false;
+    isBufferFlushed_ = false;
 
     const auto bitsPerSample = audioClip_->getBitsPerSample();
     const auto sampleRate = audioClip_->getSampleRate();
@@ -112,13 +113,19 @@ void AudioSourceXAudio2::play() noexcept
     sourceVoice_->Start();
     isPlaying_ = true;
 
+    // NOTE: FlushSourceBuffers() only takes effect in the next audio processing pass,
+    //       so BuffersQueued still counts the flushed buffer right after stop().
+    //       Relying on BuffersQueued alone would leave the voice running with no buffer,
+    //       which is silent. A buffer submitted after the flush is not affected by it.
     XAUDIO2_VOICE_STATE state;
     sourceVoice_->GetState(&state, 0);
-    if (state.BuffersQueued == 0) {
+    if (isBufferFlushed_ || (state.BuffersQueued == 0)) {
         XAUDIO2_BUFFER bufferDesc = {};
         buildXAudio2BufferDesc(audioClip_.get(), isLooped_, bufferDesc);
 
-        sourceVoice_->SubmitSourceBuffer(&bufferDesc);
+        if (auto hr = sourceVoice_->SubmitSourceBuffer(&bufferDesc); SUCCEEDED(hr)) {
+            isBufferFlushed_ = false;
+        }
     }
 }
 
@@ -129,6 +136,7 @@ void AudioSourceXAudio2::stop() noexcept
     isPlaying_ = false;
 
     sourceVoice_->FlushSourceBuffers();
+    isBufferFlushed_ = true;
 }
 
 bool AudioSourceXAudio2::isLooped() const noexcept

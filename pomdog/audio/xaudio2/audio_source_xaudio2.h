@@ -31,6 +31,9 @@ private:
     bool isPlaying_ = false;
     bool isLooped_ = false;
 
+    /// True if stop() has flushed the queued buffer and play() has not submitted a new one yet.
+    bool isBufferFlushed_ = false;
+
 public:
     AudioSourceXAudio2() noexcept;
 
